@@ -1,0 +1,604 @@
+{
+  "schemaVersion": 1,
+  "id": "primer-d",
+  "title": "Supersonics Primer D",
+  "series": "Supersonics Piano",
+  "role": "main",
+  "pdfFile": "Supersonics Primer D.pdf",
+  "pdfPageOffset": null,
+  "pdfPageOffsetNote": "PDF page index = printed page number + offset. Set during import calibration (Dad mode).",
+  "certificatePage": 88,
+  "next": "Supersonics Blast Off Bridge",
+  "units": [
+    {
+      "id": "primer-d.u1",
+      "number": 1,
+      "title": "Unit 1",
+      "pageStart": 8,
+      "pageEnd": 15,
+      "items": [
+        {
+          "id": "primer-d.u1.scale",
+          "type": "scale",
+          "title": "Scale Challenge",
+          "page": 8,
+          "pageEnd": 8,
+          "core": true
+        },
+        {
+          "id": "primer-d.u1.finger",
+          "type": "finger",
+          "title": "Finger Challenge",
+          "page": 9,
+          "pageEnd": 9,
+          "core": true
+        },
+        {
+          "id": "primer-d.u1.far-far-away",
+          "type": "piece",
+          "title": "Far, Far Away",
+          "page": 10,
+          "pageEnd": 11,
+          "track": "Far, Far Away.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u1.brother-john",
+          "type": "piece",
+          "title": "Brother John",
+          "page": 12,
+          "pageEnd": 13,
+          "track": "Brother John.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u1.rote",
+          "type": "rote",
+          "title": "Rote piece",
+          "page": 14,
+          "pageEnd": 14,
+          "core": false
+        },
+        {
+          "id": "primer-d.u1.compose",
+          "type": "compose",
+          "title": "Compose it!",
+          "page": 15,
+          "pageEnd": 15,
+          "core": false
+        }
+      ]
+    },
+    {
+      "id": "primer-d.u2",
+      "number": 2,
+      "title": "Unit 2",
+      "pageStart": 16,
+      "pageEnd": 23,
+      "items": [
+        {
+          "id": "primer-d.u2.scale",
+          "type": "scale",
+          "title": "Scale Challenge",
+          "page": 16,
+          "pageEnd": 16,
+          "core": true
+        },
+        {
+          "id": "primer-d.u2.finger",
+          "type": "finger",
+          "title": "Finger Challenge",
+          "page": 17,
+          "pageEnd": 17,
+          "core": true
+        },
+        {
+          "id": "primer-d.u2.andy-armadillo",
+          "type": "piece",
+          "title": "Andy Armadillo",
+          "page": 18,
+          "pageEnd": 19,
+          "track": "Andy Armadillo.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u2.twinkle-twinkle-little-star",
+          "type": "piece",
+          "title": "Twinkle, Twinkle Little Star",
+          "page": 20,
+          "pageEnd": 21,
+          "track": "Twinkle, Twinkle Little Star.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u2.rote",
+          "type": "rote",
+          "title": "Rote piece",
+          "page": 22,
+          "pageEnd": 22,
+          "core": false
+        },
+        {
+          "id": "primer-d.u2.compose",
+          "type": "compose",
+          "title": "Compose it!",
+          "page": 23,
+          "pageEnd": 23,
+          "core": false
+        }
+      ]
+    },
+    {
+      "id": "primer-d.u3",
+      "number": 3,
+      "title": "Unit 3",
+      "pageStart": 24,
+      "pageEnd": 31,
+      "items": [
+        {
+          "id": "primer-d.u3.scale",
+          "type": "scale",
+          "title": "Scale Challenge",
+          "page": 24,
+          "pageEnd": 24,
+          "core": true
+        },
+        {
+          "id": "primer-d.u3.finger",
+          "type": "finger",
+          "title": "Finger Challenge",
+          "page": 25,
+          "pageEnd": 25,
+          "core": true
+        },
+        {
+          "id": "primer-d.u3.molly-moz",
+          "type": "piece",
+          "title": "Molly Moz",
+          "page": 26,
+          "pageEnd": 27,
+          "track": "Molly Moz.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u3.ode-to-joy",
+          "type": "piece",
+          "title": "Ode to Joy",
+          "page": 28,
+          "pageEnd": 29,
+          "track": "Ode to Joy.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u3.rote",
+          "type": "rote",
+          "title": "Rote piece",
+          "page": 30,
+          "pageEnd": 30,
+          "core": false
+        },
+        {
+          "id": "primer-d.u3.compose",
+          "type": "compose",
+          "title": "Compose it!",
+          "page": 31,
+          "pageEnd": 31,
+          "core": false
+        }
+      ]
+    },
+    {
+      "id": "primer-d.u4",
+      "number": 4,
+      "title": "Unit 4",
+      "pageStart": 32,
+      "pageEnd": 39,
+      "items": [
+        {
+          "id": "primer-d.u4.scale",
+          "type": "scale",
+          "title": "Scale Challenge",
+          "page": 32,
+          "pageEnd": 32,
+          "core": true
+        },
+        {
+          "id": "primer-d.u4.finger",
+          "type": "finger",
+          "title": "Finger Challenge",
+          "page": 33,
+          "pageEnd": 33,
+          "core": true
+        },
+        {
+          "id": "primer-d.u4.rock-wallaby",
+          "type": "piece",
+          "title": "Rock Wallaby",
+          "page": 34,
+          "pageEnd": 35,
+          "track": "Rock Wallaby.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u4.this-old-man",
+          "type": "piece",
+          "title": "This Old Man",
+          "page": 36,
+          "pageEnd": 37,
+          "track": "This Old Man.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u4.rote",
+          "type": "rote",
+          "title": "Rote piece",
+          "page": 38,
+          "pageEnd": 38,
+          "core": false
+        },
+        {
+          "id": "primer-d.u4.compose",
+          "type": "compose",
+          "title": "Compose it!",
+          "page": 39,
+          "pageEnd": 39,
+          "core": false
+        }
+      ]
+    },
+    {
+      "id": "primer-d.u5",
+      "number": 5,
+      "title": "Unit 5",
+      "pageStart": 40,
+      "pageEnd": 47,
+      "items": [
+        {
+          "id": "primer-d.u5.scale",
+          "type": "scale",
+          "title": "Scale Challenge",
+          "page": 40,
+          "pageEnd": 40,
+          "core": true
+        },
+        {
+          "id": "primer-d.u5.finger",
+          "type": "finger",
+          "title": "Finger Challenge",
+          "page": 41,
+          "pageEnd": 41,
+          "core": true
+        },
+        {
+          "id": "primer-d.u5.cassius-crocodile",
+          "type": "piece",
+          "title": "Cassius Crocodile",
+          "page": 42,
+          "pageEnd": 43,
+          "track": "Cassius Crocodile.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u5.london-bridge",
+          "type": "piece",
+          "title": "London Bridge",
+          "page": 44,
+          "pageEnd": 45,
+          "track": "London Bridge.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u5.rote",
+          "type": "rote",
+          "title": "Rote piece",
+          "page": 46,
+          "pageEnd": 46,
+          "core": false
+        },
+        {
+          "id": "primer-d.u5.compose",
+          "type": "compose",
+          "title": "Compose it!",
+          "page": 47,
+          "pageEnd": 47,
+          "core": false
+        }
+      ]
+    },
+    {
+      "id": "primer-d.u6",
+      "number": 6,
+      "title": "Unit 6",
+      "pageStart": 48,
+      "pageEnd": 55,
+      "items": [
+        {
+          "id": "primer-d.u6.scale",
+          "type": "scale",
+          "title": "Scale Challenge",
+          "page": 48,
+          "pageEnd": 48,
+          "core": true
+        },
+        {
+          "id": "primer-d.u6.finger",
+          "type": "finger",
+          "title": "Finger Challenge",
+          "page": 49,
+          "pageEnd": 49,
+          "core": true
+        },
+        {
+          "id": "primer-d.u6.bilby-bounce",
+          "type": "piece",
+          "title": "Bilby Bounce",
+          "page": 50,
+          "pageEnd": 51,
+          "track": "Bilby Bounce.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u6.rain-rain-go-away",
+          "type": "piece",
+          "title": "Rain, Rain, Go Away",
+          "page": 52,
+          "pageEnd": 53,
+          "track": "Rain, Rain, Go Away.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u6.rote",
+          "type": "rote",
+          "title": "Rote piece",
+          "page": 54,
+          "pageEnd": 54,
+          "core": false
+        },
+        {
+          "id": "primer-d.u6.compose",
+          "type": "compose",
+          "title": "Compose it!",
+          "page": 55,
+          "pageEnd": 55,
+          "core": false
+        }
+      ]
+    },
+    {
+      "id": "primer-d.u7",
+      "number": 7,
+      "title": "Unit 7",
+      "pageStart": 56,
+      "pageEnd": 63,
+      "items": [
+        {
+          "id": "primer-d.u7.scale",
+          "type": "scale",
+          "title": "Scale Challenge",
+          "page": 56,
+          "pageEnd": 56,
+          "core": true
+        },
+        {
+          "id": "primer-d.u7.finger",
+          "type": "finger",
+          "title": "Finger Challenge",
+          "page": 57,
+          "pageEnd": 57,
+          "core": true
+        },
+        {
+          "id": "primer-d.u7.annie-alpaca",
+          "type": "piece",
+          "title": "Annie Alpaca",
+          "page": 58,
+          "pageEnd": 59,
+          "track": "Annie Alpaca.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u7.the-farmer-in-the-dell",
+          "type": "piece",
+          "title": "The Farmer in the Dell",
+          "page": 60,
+          "pageEnd": 61,
+          "track": "The Farmer in the Dell.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u7.rote",
+          "type": "rote",
+          "title": "Rote piece",
+          "page": 62,
+          "pageEnd": 62,
+          "core": false
+        },
+        {
+          "id": "primer-d.u7.compose",
+          "type": "compose",
+          "title": "Compose it!",
+          "page": 63,
+          "pageEnd": 63,
+          "core": false
+        }
+      ]
+    },
+    {
+      "id": "primer-d.u8",
+      "number": 8,
+      "title": "Unit 8",
+      "pageStart": 64,
+      "pageEnd": 71,
+      "items": [
+        {
+          "id": "primer-d.u8.scale",
+          "type": "scale",
+          "title": "Scale Challenge",
+          "page": 64,
+          "pageEnd": 64,
+          "core": true
+        },
+        {
+          "id": "primer-d.u8.finger",
+          "type": "finger",
+          "title": "Finger Challenge",
+          "page": 65,
+          "pageEnd": 65,
+          "core": true
+        },
+        {
+          "id": "primer-d.u8.waltzing-wombats",
+          "type": "piece",
+          "title": "Waltzing Wombats",
+          "page": 66,
+          "pageEnd": 67,
+          "track": "Waltzing Wombats.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u8.highland-fairy-lullaby",
+          "type": "piece",
+          "title": "Highland Fairy Lullaby",
+          "page": 68,
+          "pageEnd": 69,
+          "track": "Highland Fairy Lullaby.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u8.rote",
+          "type": "rote",
+          "title": "Rote piece",
+          "page": 70,
+          "pageEnd": 70,
+          "core": false
+        },
+        {
+          "id": "primer-d.u8.compose",
+          "type": "compose",
+          "title": "Compose it!",
+          "page": 71,
+          "pageEnd": 71,
+          "core": false
+        }
+      ]
+    },
+    {
+      "id": "primer-d.u9",
+      "number": 9,
+      "title": "Unit 9",
+      "pageStart": 72,
+      "pageEnd": 79,
+      "items": [
+        {
+          "id": "primer-d.u9.scale",
+          "type": "scale",
+          "title": "Scale Challenge",
+          "page": 72,
+          "pageEnd": 72,
+          "core": true
+        },
+        {
+          "id": "primer-d.u9.finger",
+          "type": "finger",
+          "title": "Finger Challenge",
+          "page": 73,
+          "pageEnd": 73,
+          "core": true
+        },
+        {
+          "id": "primer-d.u9.mighty-max",
+          "type": "piece",
+          "title": "Mighty Max",
+          "page": 74,
+          "pageEnd": 75,
+          "track": "Mighty Max.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u9.a-tisket-a-tasket",
+          "type": "piece",
+          "title": "A-Tisket, A-Tasket",
+          "page": 76,
+          "pageEnd": 77,
+          "track": "A-Tisket, A-Tasket.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u9.rote",
+          "type": "rote",
+          "title": "Rote piece",
+          "page": 78,
+          "pageEnd": 78,
+          "core": false
+        },
+        {
+          "id": "primer-d.u9.compose",
+          "type": "compose",
+          "title": "Compose it!",
+          "page": 79,
+          "pageEnd": 79,
+          "core": false
+        }
+      ]
+    },
+    {
+      "id": "primer-d.u10",
+      "number": 10,
+      "title": "Unit 10",
+      "pageStart": 80,
+      "pageEnd": 87,
+      "items": [
+        {
+          "id": "primer-d.u10.scale",
+          "type": "scale",
+          "title": "Scale Challenge",
+          "page": 80,
+          "pageEnd": 80,
+          "core": true
+        },
+        {
+          "id": "primer-d.u10.finger",
+          "type": "finger",
+          "title": "Finger Challenge",
+          "page": 81,
+          "pageEnd": 81,
+          "core": true
+        },
+        {
+          "id": "primer-d.u10.henry-horse",
+          "type": "piece",
+          "title": "Henry Horse",
+          "page": 82,
+          "pageEnd": 83,
+          "track": "Henry Horse.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u10.the-blue-danube-waltz",
+          "type": "piece",
+          "title": "The Blue Danube Waltz",
+          "page": 84,
+          "pageEnd": 85,
+          "track": "The Blue Danube Waltz.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-d.u10.rote",
+          "type": "rote",
+          "title": "Rote piece",
+          "page": 86,
+          "pageEnd": 86,
+          "core": false
+        },
+        {
+          "id": "primer-d.u10.compose",
+          "type": "compose",
+          "title": "Compose it!",
+          "page": 87,
+          "pageEnd": 87,
+          "core": false
+        }
+      ]
+    }
+  ]
+}

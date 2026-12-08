@@ -1,0 +1,266 @@
+{
+  "schemaVersion": 1,
+  "id": "primer-c",
+  "title": "Supersonics Primer C",
+  "series": "Supersonics Piano",
+  "role": "review",
+  "pdfFile": "Supersonics Primer C.pdf",
+  "pdfPageOffset": null,
+  "pageNote": "Page numbers were read from the PDF text and are best-effort; some pieces run onto a second page. Verify during calibration.",
+  "extraTracks": [
+    "Chipmunk, Chipmunk Audio.mp3",
+    "Music notation duration-Audio.mp3"
+  ],
+  "units": [
+    {
+      "id": "primer-c.u1",
+      "number": 1,
+      "title": "Unit 1",
+      "items": [
+        {
+          "id": "primer-c.u1.melanie-mouse",
+          "type": "piece",
+          "title": "Melanie Mouse",
+          "page": 9,
+          "pageEnd": 9,
+          "track": "Melanie Mouse backing track.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-c.u1.helen-hippo",
+          "type": "piece",
+          "title": "Helen Hippo",
+          "page": 10,
+          "pageEnd": 10,
+          "track": "Helen Hippo backing track.mp3",
+          "core": true
+        }
+      ]
+    },
+    {
+      "id": "primer-c.u2",
+      "number": 2,
+      "title": "Unit 2",
+      "items": [
+        {
+          "id": "primer-c.u2.zachary-zebra",
+          "type": "piece",
+          "title": "Zachary Zebra",
+          "page": 15,
+          "pageEnd": 15,
+          "track": "Zachary Zebra backing track.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-c.u2.monika-meerkat",
+          "type": "piece",
+          "title": "Monika Meerkat",
+          "page": 16,
+          "pageEnd": 16,
+          "track": "Monika Meerkat backing track.mp3",
+          "core": true
+        }
+      ]
+    },
+    {
+      "id": "primer-c.u3",
+      "number": 3,
+      "title": "Unit 3",
+      "items": [
+        {
+          "id": "primer-c.u3.floating-away",
+          "type": "piece",
+          "title": "Floating Away",
+          "page": 21,
+          "pageEnd": 21,
+          "track": "Floating Away backing track.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-c.u3.rainbows",
+          "type": "piece",
+          "title": "Rainbows",
+          "page": 22,
+          "pageEnd": 22,
+          "track": "Rainbows backing track.mp3",
+          "core": true
+        }
+      ]
+    },
+    {
+      "id": "primer-c.u4",
+      "number": 4,
+      "title": "Unit 4",
+      "items": [
+        {
+          "id": "primer-c.u4.swinging-vines",
+          "type": "piece",
+          "title": "Swinging Vines",
+          "page": 27,
+          "pageEnd": 27,
+          "track": "Swinging Vines backing track.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-c.u4.toucan-twist",
+          "type": "piece",
+          "title": "Toucan Twist",
+          "page": 28,
+          "pageEnd": 28,
+          "track": "Toucan Twist backing track.mp3",
+          "core": true
+        }
+      ]
+    },
+    {
+      "id": "primer-c.u5",
+      "number": 5,
+      "title": "Unit 5",
+      "items": [
+        {
+          "id": "primer-c.u5.coconuts",
+          "type": "piece",
+          "title": "Coconuts",
+          "page": 35,
+          "pageEnd": 35,
+          "track": "Coconuts backing track.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-c.u5.cranky-crab",
+          "type": "piece",
+          "title": "Cranky Crab",
+          "page": 36,
+          "pageEnd": 36,
+          "track": "Cranky Crab backing track.mp3",
+          "core": true
+        }
+      ]
+    },
+    {
+      "id": "primer-c.u6",
+      "number": 6,
+      "title": "Unit 6",
+      "items": [
+        {
+          "id": "primer-c.u6.cactus-jump",
+          "type": "piece",
+          "title": "Cactus Jump",
+          "page": 41,
+          "pageEnd": 41,
+          "track": "Cactus Jump backing track.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-c.u6.hot-sands",
+          "type": "piece",
+          "title": "Hot Sands",
+          "page": 42,
+          "pageEnd": 42,
+          "track": "Hot Sands backing track.mp3",
+          "core": true
+        }
+      ]
+    },
+    {
+      "id": "primer-c.u7",
+      "number": 7,
+      "title": "Unit 7",
+      "items": [
+        {
+          "id": "primer-c.u7.catstronaut",
+          "type": "piece",
+          "title": "Catstronaut",
+          "page": 49,
+          "pageEnd": 49,
+          "track": "Catstronaut backing track.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-c.u7.space-panda",
+          "type": "piece",
+          "title": "Space Panda",
+          "page": 50,
+          "pageEnd": 50,
+          "track": "Space Panda backing track.mp3",
+          "core": true
+        }
+      ]
+    },
+    {
+      "id": "primer-c.u8",
+      "number": 8,
+      "title": "Unit 8",
+      "items": [
+        {
+          "id": "primer-c.u8.ursula-unicorn",
+          "type": "piece",
+          "title": "Ursula Unicorn",
+          "page": 55,
+          "pageEnd": 55,
+          "track": "Ursula Unicorn backing track.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-c.u8.fairyland-castle",
+          "type": "piece",
+          "title": "Fairyland Castle",
+          "page": 56,
+          "pageEnd": 56,
+          "track": "Fairyland Castle backing track.mp3",
+          "core": true
+        }
+      ]
+    },
+    {
+      "id": "primer-c.u9",
+      "number": 9,
+      "title": "Unit 9",
+      "items": [
+        {
+          "id": "primer-c.u9.captain-kitty",
+          "type": "piece",
+          "title": "Captain Kitty",
+          "page": 61,
+          "pageEnd": 61,
+          "track": "Captain Kitty backing track.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-c.u9.occy-octopus",
+          "type": "piece",
+          "title": "Occy Octopus",
+          "page": 62,
+          "pageEnd": 62,
+          "track": "Occy Octopus.mp3",
+          "core": true
+        }
+      ]
+    },
+    {
+      "id": "primer-c.u10",
+      "number": 10,
+      "title": "Unit 10",
+      "items": [
+        {
+          "id": "primer-c.u10.sienna-seahorse",
+          "type": "piece",
+          "title": "Sienna Seahorse",
+          "page": 67,
+          "pageEnd": 67,
+          "track": "Sienna Seahorse backing track.mp3",
+          "core": true
+        },
+        {
+          "id": "primer-c.u10.wally-whale",
+          "type": "piece",
+          "title": "Wally Whale",
+          "page": 68,
+          "pageEnd": 68,
+          "track": "Wally Whale backing track.mp3",
+          "core": true
+        }
+      ]
+    }
+  ]
+}
