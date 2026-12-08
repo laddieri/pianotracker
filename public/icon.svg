@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#1E3A8A"/>
+  <g transform="translate(96 300)">
+    <rect x="0" y="0" width="320" height="120" rx="14" fill="#fff"/>
+    <g fill="#1E3A8A">
+      <rect x="44" y="0" width="22" height="70" rx="4"/>
+      <rect x="94" y="0" width="22" height="70" rx="4"/>
+      <rect x="182" y="0" width="22" height="70" rx="4"/>
+      <rect x="230" y="0" width="22" height="70" rx="4"/>
+      <rect x="278" y="0" width="22" height="70" rx="4"/>
+    </g>
+    <g stroke="#cbd5e1" stroke-width="3">
+      <line x1="45.7" y1="70" x2="45.7" y2="120"/><line x1="91.4" y1="70" x2="91.4" y2="120"/>
+      <line x1="137" y1="0" x2="137" y2="120"/><line x1="183" y1="70" x2="183" y2="120"/>
+      <line x1="228.6" y1="70" x2="228.6" y2="120"/><line x1="274.3" y1="70" x2="274.3" y2="120"/>
+    </g>
+  </g>
+  <path d="M300 96v128a40 40 0 1 1-24-36.7V120l-88 20v108a40 40 0 1 1-24-36.7V116z" fill="#C2410C" transform="translate(30 -6)"/>
+  <path d="M256 30l12 25 27 3-20 19 5 27-24-13-24 13 5-27-20-19 27-3z" fill="#F59E0B" transform="translate(-140 40) scale(0.9)"/>
+</svg>

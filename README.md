@@ -1,0 +1,72 @@
+# Piano Practice App
+
+A tablet PWA for practicing from the **Supersonics Piano** method books: the page of music, its
+backing track (with pitch-preserving speed control) and a rolling checklist on one screen.
+See [`SPEC.md`](SPEC.md) for the full spec. This is v1.
+
+## ⚠️ No book content in this repo
+
+The PDFs and MP3s are licensed. They are **never** committed: `.gitignore` blocks `*.pdf`, `*.mp3`,
+`*.m4a`, `*.wav`, `*.ogg`, `book-files/` and `test-fixtures/`. Book files only ever live in the
+tablet's browser storage (IndexedDB) after Dad imports them. `books/*.json` holds only titles,
+page numbers and file names.
+
+## Develop
+
+```bash
+npm install
+npm run dev          # http://localhost:5173
+npm test             # unit tests (matching, progress rules, merge/round-trip)
+npm run build        # type-check + production build to dist/
+```
+
+### Testing with book files
+
+- `npm run fixtures` generates **dummy** PDFs (printed page numbers, song titles, offset +2) and
+  tone MP3s with the real file names into `test-fixtures/` (gitignored). Set `BOOK_FILES_DIR` to
+  write them somewhere else.
+- `npm run build && npm run e2e` runs a headless walk through the v1 acceptance checklist
+  (import, auto-match, calibration, warm-up, learning/star rules, unit "Done!", speed + pitch,
+  persistence, export/reset/import, offline, landscape) against those fixtures.
+- To try the real books, keep them in a folder **outside the repo** and pick them in the app.
+
+## Deploy / install on the tablet
+
+The app is static and needs HTTPS for the service worker. `.github/workflows/pages.yml` builds
+and deploys to GitHub Pages on every push to `main` (enable it once under *Settings → Pages →
+Source: GitHub Actions*). Any static host works; for a sub-path set `BASE_PATH`, e.g.
+`BASE_PATH=/pianotracker/ npm run build`.
+
+On the Galaxy Tab: open the URL in Chrome → menu → **Add to home screen** (Install). Then, in
+Dad mode, load each book once; after that everything works offline.
+
+## Using it
+
+- **Eleanor:** Home → **Keep going**, or tap any item. Tick **I'm learning it**. Speed chips
+  (50–100, ± for 5% steps) slow the backing track without changing pitch; each song remembers its
+  speed. The screen stays awake on the item screen.
+- **Dad mode:** long-press the book title (Home) or the item title (item screen) and enter the
+  4-digit PIN (set on first use). Star/unstar items, and in **Dad tools**: load a book, calibrate
+  pages, set warm-up songs, export/import progress, remove a book's files, reset progress. Dad
+  mode ends after 5 minutes without a tap, or when the app goes to the background.
+
+## Adding a book
+
+Add `books/<id>.json` following the schema in `SPEC.md` §4 (item IDs are permanent — never
+rename them), rebuild, then load its files and calibrate in Dad mode.
+
+## Implementation notes
+
+- Stack: Vite + React + TypeScript, `pdfjs-dist`, `vite-plugin-pwa` (Workbox), `idb`. Fonts
+  (Fredoka, Nunito) and pdf.js fonts/cmaps are bundled so nothing needs the network.
+- IndexedDB stores: `progress` (records keyed by item ID), `files` (blobs), `books` (local per-book
+  state: page offset, which tracks are loaded), `settings` (PIN hash, warm-up list).
+- `lastSpeed` lives on the progress record (per spec) but changing speed does **not** bump
+  `updatedAt`: speed is local-only and isn't in the v2 table, so a speed tweak must not out-date a
+  newer star change from Dad's phone. Every learning/star change does set `updatedAt`.
+- `mergeRecord` in `src/lib/progress.ts` implements the §8 conflict rule (latest wins; a Dad star
+  is never undone by a child write). Progress import uses it ("Merge"), or "Replace everything".
+- Page fit: fit-to-width in portrait (per spec); in landscape the whole page is fitted to the
+  available height so she doesn't have to scroll mid-song.
+- Dad mode isn't dropped while the system file picker is open (Android backgrounds the page then).
+- Hash routing (`#/item/<id>`) so deep links work on any static host and offline.
