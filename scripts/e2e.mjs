@@ -1,0 +1,227 @@
+// End-to-end smoke test of the v1 acceptance checklist, using DUMMY fixtures
+// (npm run fixtures). Builds must exist (npm run build). Usage: npm run e2e
+import { spawn } from "node:child_process";
+import { readdirSync, readFileSync, mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import assert from "node:assert/strict";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+const root = join(import.meta.dirname, "..");
+const fixtures = process.env.BOOK_FILES_DIR ?? join(root, "test-fixtures");
+const shots = process.env.SHOTS_DIR ?? join(root, "test-results");
+mkdirSync(shots, { recursive: true });
+const PORT = 4179;
+const URL = `http://localhost:${PORT}/`;
+
+const server = spawn(join(root, "node_modules", ".bin", "vite"), ["preview", "--port", String(PORT), "--strictPort"], { cwd: root, stdio: "pipe" });
+console.log("starting preview…");
+await new Promise((res, rej) => {
+  server.stdout.on("data", (d) => String(d).includes("Local") && res());
+  server.on("exit", (c) => rej(new Error("preview exited " + c)));
+});
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 800, height: 1280 }, deviceScaleFactor: 1, hasTouch: true, acceptDownloads: true });
+const page = await ctx.newPage();
+page.setDefaultTimeout(15000);
+const errors = [];
+page.on("pageerror", (e) => errors.push(String(e)));
+const step = (s) => console.log("•", s);
+const files = (id) => readdirSync(join(fixtures, id)).map((f) => join(fixtures, id, f));
+
+async function longPress(locator) {
+  const box = await locator.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(1000);
+  await page.mouse.up();
+}
+async function pin(digits) {
+  for (const d of digits) await page.locator(".keys button", { hasText: new RegExp(`^${d}$`) }).click();
+}
+
+try {
+  await page.goto(URL);
+  await page.getByText("Primer D", { exact: true }).waitFor();
+  step("home renders; book not loaded notice");
+  await page.getByText("Ask Dad to load it.").waitFor();
+
+  step("long-press title → set PIN");
+  await longPress(page.locator(".book-title"));
+  await page.getByText("Choose a 4-digit Dad PIN").waitFor();
+  await pin("1234");
+  await pin("1234");
+  await page.getByText("Dad mode").waitFor();
+
+  for (const [id, expected] of [["primer-d", "20 of 20 tracks matched."], ["primer-c", "20 of 20 tracks matched."]]) {
+    step(`load ${id}`);
+    await page.getByRole("button", { name: "Dad tools" }).click().catch(() => page.goto(URL + "#/dad"));
+    await page.goto(URL + `#/dad/load/${id}`);
+    await page.locator('input[type="file"]').setInputFiles(files(id));
+    await page.getByText(expected).waitFor();
+    if (id === "primer-c") await page.getByText(/Ignored \(not songs\)/).waitFor();
+    await page.getByRole("button", { name: "Save to this tablet" }).click();
+    await page.getByText("3. Saved ✓").waitFor();
+    await page.getByRole("button", { name: "Next: calibrate pages" }).click();
+    await page.getByText(/What page number is printed/).waitFor();
+    await page.locator(".calib-page canvas").waitFor();
+    // Dummy PDFs have an offset of +2, so the page shown first (PDF p. N) is printed N-2.
+    const txt = await page.locator(".calib-q p").first().innerText();
+    const pdfPage = Number(txt.match(/PDF page (\d+)/)[1]);
+    await page.getByLabel("Printed page number").fill(String(pdfPage - 2));
+    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByText(/This should be page/).waitFor();
+    if (id === "primer-d") {
+      await page.getByText("“Far, Far Away”").waitFor();
+      await page.waitForTimeout(500);
+      await page.screenshot({ path: join(shots, "calibrate-confirm.png") });
+    }
+    await page.getByRole("button", { name: "Yes, that's right" }).click();
+    await page.getByText("Page offset +2").first().waitFor();
+  }
+
+  step("set warm-up songs");
+  await page.getByRole("button", { name: "Set warm-up songs" }).click();
+  for (const t of ["Melanie Mouse", "Helen Hippo", "Zachary Zebra", "Rainbows"]) await page.getByText(t, { exact: true }).click();
+  await page.getByRole("button", { name: "Save warm-up" }).click();
+  await page.getByText("Melanie Mouse · Helen Hippo · Zachary Zebra · Rainbows").waitFor();
+  await page.getByRole("button", { name: "Exit Dad mode" }).click();
+
+  step("home: warm-up above Unit 1");
+  await page.locator(".unit.warmup").waitFor();
+  const order = await page.locator(".unit h2 span:first-child").allInnerTexts();
+  assert.equal(order[0], "🔥 Warm-up");
+  assert.equal(order[1], "Unit 1");
+  assert.equal(await page.locator(".dad-star").count(), 0, "no star buttons outside Dad mode");
+  await page.screenshot({ path: join(shots, "home.png") });
+
+  step("keep going → Scale Challenge; tick and untick learning");
+  await page.locator(".keep-going").click();
+  await page.locator(".tb-title h1", { hasText: "Scale Challenge" }).waitFor();
+  assert.equal(await page.locator(".trackbar").count(), 0, "no track bar on scale");
+  await page.getByRole("button", { name: /I'm learning it/ }).click();
+  assert.equal(await page.getByRole("button", { name: /I'm learning it/ }).getAttribute("aria-pressed"), "true");
+  await page.getByRole("button", { name: /I'm learning it/ }).click();
+  assert.equal(await page.getByRole("button", { name: /I'm learning it/ }).getAttribute("aria-pressed"), "false");
+  await page.getByRole("button", { name: /I'm learning it/ }).click();
+
+  step("piece screen: page, track, pitch-preserving speed");
+  await page.goto(URL + "#/item/primer-d.u1.far-far-away");
+  await page.locator(".pdf-page canvas").first().waitFor();
+  await page.getByText("p. 10 of 10–11").waitFor();
+  await page.getByText("To earn your star: play it with the backing track at 100% without stopping.").waitFor();
+  await page.getByRole("button", { name: "70" }).click();
+  await page.getByRole("button", { name: "Faster" }).click();
+  await page.getByRole("button", { name: "Play" }).click();
+  await page.waitForTimeout(1200);
+  const a = await page.evaluate(() => {
+    const el = document.querySelector("audio");
+    return { rate: el.playbackRate, pitch: el.preservesPitch, paused: el.paused, t: el.currentTime };
+  });
+  assert.equal(a.rate, 0.75);
+  assert.equal(a.pitch, true);
+  assert.equal(a.paused, false);
+  assert.ok(a.t > 0.3, "audio advancing");
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(shots, "item-piece.png") });
+  step("two-page piece: tap right edge turns page");
+  await page.getByRole("button", { name: "Next page" }).click();
+  await page.getByText("p. 11 of 10–11").waitFor();
+  await page.getByRole("button", { name: "Pause" }).click();
+
+  step("speed remembered per item");
+  await page.goto(URL + "#/item/primer-d.u1.brother-john");
+  await page.getByText("100%").waitFor();
+  await page.goto(URL + "#/item/primer-d.u1.far-far-away");
+  await page.getByText("75%").waitFor();
+
+  step("Dad stars unit 1 core items → Done badge");
+  await page.goto(URL);
+  await longPress(page.locator(".book-title"));
+  await pin("1234");
+  await page.getByText("Dad mode").waitFor();
+  for (const t of ["Scale Challenge", "Finger Challenge", "Far, Far Away", "Brother John"]) {
+    await page.locator(".unit", { hasText: "Unit 1" }).first().getByRole("button", { name: `Star ${t}` }).click();
+  }
+  await page.getByText("Done! Color in your map stop").waitFor();
+  assert.equal(await page.getByText("Done! Color in your map stop").count(), 1);
+
+  step("starred item is read-only for her");
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await page.goto(URL + "#/item/primer-d.u1.scale");
+  await page.getByText("You earned your star!").waitFor();
+  assert.equal(await page.getByRole("button", { name: /I'm learning it/ }).count(), 0);
+
+  step("progress survives reload");
+  await page.reload();
+  await page.getByText("You earned your star!").waitFor();
+  await page.goto(URL);
+  await page.getByText("Done! Color in your map stop").waitFor();
+
+  step("export → reset → import round-trips");
+  await longPress(page.locator(".book-title"));
+  await pin("1234");
+  await page.getByRole("button", { name: "Dad tools" }).click();
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export progress" }).click()]);
+  const backupPath = join(shots, "backup.json");
+  await dl.saveAs(backupPath);
+  const backup = JSON.parse(readFileSync(backupPath, "utf8"));
+  assert.ok(backup.records.length >= 4);
+  await page.getByRole("button", { name: "Reset progress…" }).click();
+  const [dl2] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Back up & reset" }).click()]);
+  await dl2.cancel();
+  await page.getByText(/Progress reset/).waitFor();
+  await page.getByRole("button", { name: "Home" }).click();
+  assert.equal(await page.getByText("Done! Color in your map stop").count(), 0);
+  await page.getByRole("button", { name: "Dad tools" }).click();
+  await page.locator('input[accept=".json,application/json"]').setInputFiles(backupPath);
+  await page.getByRole("button", { name: "Replace everything" }).click();
+  await page.getByText(/Imported \d+ records/).waitFor();
+  await page.goto(URL);
+  await page.getByText("Done! Color in your map stop").waitFor();
+
+  step("offline: app shell + book work with no network");
+  await page.goto(URL);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload(); // ensure SW controls the page
+  await ctx.setOffline(true);
+  await page.goto(URL + "#/item/primer-d.u1.far-far-away");
+  await page.reload();
+  await page.locator(".pdf-page canvas").first().waitFor();
+  await page.getByRole("button", { name: "Play" }).waitFor();
+  await ctx.setOffline(false);
+
+  step("landscape layout");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: join(shots, "item-landscape.png") });
+
+  step("remove book files keeps progress");
+  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.goto(URL);
+  await longPress(page.locator(".book-title"));
+  await pin("1234");
+  await page.getByRole("button", { name: "Dad tools" }).click();
+  await page.locator(".book-row", { hasText: "Primer C" }).getByRole("button", { name: "Remove files" }).click();
+  await page.locator(".modal").getByRole("button", { name: "Remove files" }).click();
+  await page.getByText(/Book files removed/).waitFor();
+  await page.locator(".book-row", { hasText: "Primer C" }).getByText(/Not loaded · Page offset \+2/).waitFor();
+  await page.getByRole("button", { name: "Home" }).click();
+  await page.getByText("Done! Color in your map stop").waitFor();
+  await page.locator(".unit.warmup").waitFor();
+  await page.goto(URL + "#/item/primer-c.u1.melanie-mouse");
+  await page.getByText("The book isn't on this tablet yet.").waitFor();
+
+  assert.deepEqual(errors, [], "no page errors");
+  console.log("\nE2E PASSED");
+} catch (e) {
+  await page.screenshot({ path: join(shots, "failure.png") }).catch(() => {});
+  console.error("\nE2E FAILED:", e.message, "\npage errors:", errors);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+  server.kill();
+  process.exit(process.exitCode ?? 0);
+}
