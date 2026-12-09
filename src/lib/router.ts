@@ -19,3 +19,13 @@ export function back() {
   if (history.length > 1) history.back();
   else go();
 }
+
+/**
+ * Move to another route without adding a history entry, so stepping
+ * Next → Next → Next still leaves Back going straight Home.
+ */
+export function replace(...parts: string[]) {
+  const url = new URL(location.href);
+  url.hash = "#/" + parts.map(encodeURIComponent).join("/");
+  location.replace(url);
+}

@@ -9,13 +9,21 @@ interface Props {
   pageStart: number; // printed
   pageEnd: number; // printed
   onPageChange?: (printed: number) => void;
+  /** Go to the next/previous item: swiping past the last/first page, or the edge tab there. */
+  onNextItem?: () => void;
+  onPrevItem?: () => void;
+  nextLabel?: string;
+  prevLabel?: string;
 }
 
+const SWIPE_PX = 70;
+
 /** Shows printed pages pageStart..pageEnd. Swipe, or tap the left/right edge, to turn. */
-export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange }: Props) {
+export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, onNextItem, onPrevItem, nextLabel, prevLabel }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null | undefined>(undefined);
   const [index, setIndex] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
+  const touch = useRef<{ x: number; y: number; index: number } | null>(null);
   const pages = Array.from({ length: Math.max(1, pageEnd - pageStart + 1) }, (_, i) => pageStart + i);
 
   useEffect(() => {
@@ -61,6 +69,27 @@ export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange }:
     else if (x > 0.8) goTo(index + 1);
   };
 
+  // Swiping past the last (or first) page moves to the next (or previous) item.
+  // Scroll-snap can't scroll beyond the ends, so watch the raw touch instead.
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    touch.current = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, index } : null;
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const start = touch.current;
+    touch.current = null;
+    if (!start) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - start.x;
+    const dy = t.clientY - start.y;
+    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < 2 * Math.abs(dy)) return;
+    if (dx < 0 && start.index === pages.length - 1) onNextItem?.();
+    if (dx > 0 && start.index === 0) onPrevItem?.();
+  };
+
+  const atFirst = index === 0;
+  const atLast = index === pages.length - 1;
+
   if (doc === undefined) return <div className="page-msg">Opening the book…</div>;
   if (doc === null)
     return (
@@ -73,7 +102,7 @@ export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange }:
 
   return (
     <div className="viewer">
-      <div className="strip" ref={strip} onScroll={onScroll} onClick={onClick}>
+      <div className="strip" ref={strip} onScroll={onScroll} onClick={onClick} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         {pages.map((p) => (
           <div className="slide" key={p}>
             <PdfPage doc={doc} pageNumber={pdfPageFor(p, offset)} label={`Page ${p}`} fit="auto" />
@@ -87,15 +116,27 @@ export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange }:
           ))}
         </div>
       )}
-      {pages.length > 1 && index > 0 && (
+      {!atFirst ? (
         <button className="edge left" onClick={() => goTo(index - 1)} aria-label="Previous page">
           ‹
         </button>
+      ) : (
+        onPrevItem && (
+          <button className="edge left item" onClick={onPrevItem} aria-label={`Back to ${prevLabel ?? "the previous one"}`}>
+            ‹
+          </button>
+        )
       )}
-      {pages.length > 1 && index < pages.length - 1 && (
+      {!atLast ? (
         <button className="edge right" onClick={() => goTo(index + 1)} aria-label="Next page">
           ›
         </button>
+      ) : (
+        onNextItem && (
+          <button className="edge right item" onClick={onNextItem} aria-label={`Next: ${nextLabel ?? "the next one"}`}>
+            ›
+          </button>
+        )
       )}
     </div>
   );

@@ -38,6 +38,20 @@ async function longPress(locator) {
   await page.waitForTimeout(1000);
   await page.mouse.up();
 }
+async function swipe(fromX, toX, y = 600) {
+  // Raw touch events with finger-like timing: fires the app's touch handlers and
+  // drives native scroll-snap, as a finger on the tablet would.
+  const cdp = await ctx.newCDPSession(page);
+  const touch = (type, x) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  await touch("touchStart", fromX);
+  for (let i = 1; i <= 15; i++) {
+    await page.waitForTimeout(16);
+    await touch("touchMove", fromX + ((toX - fromX) * i) / 15);
+  }
+  await touch("touchEnd");
+  await cdp.detach();
+  await page.waitForTimeout(500); // let scroll-snap settle
+}
 async function pin(digits) {
   for (const d of digits) await page.locator(".keys button", { hasText: new RegExp(`^${d}$`) }).click();
 }
@@ -136,6 +150,37 @@ try {
   await page.getByText("100%").waitFor();
   await page.goto(URL + "#/item/primer-d.u1.far-far-away");
   await page.getByText("75%").waitFor();
+
+  step("Next button, edge tab and swipes move between items; Back still goes Home");
+  await page.goto(URL);
+  await page.locator(".unit", { hasText: "Unit 1" }).getByRole("button", { name: /Far, Far Away/ }).click();
+  await page.locator(".tb-title h1", { hasText: "Far, Far Away" }).waitFor();
+  await page.locator(".pdf-page canvas").first().waitFor();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await page.getByText("p. 11 of 10–11").waitFor();
+  await page.locator(".edge.right.item").click(); // last page: edge tab now goes to the next song
+  await page.locator(".tb-title h1", { hasText: "Brother John" }).waitFor();
+  await page.getByText("p. 12 of 12–13").waitFor();
+  await page.locator(".next-btn").click();
+  await page.locator(".tb-title h1", { hasText: "Rote piece" }).waitFor();
+  await page.locator(".pdf-page canvas").first().waitFor();
+  await swipe(650, 150); // single page: swipe left → next item
+  await page.locator(".tb-title h1", { hasText: "Compose it!" }).waitFor();
+  await page.locator(".pdf-page canvas").first().waitFor();
+  await swipe(150, 650); // swipe right → previous item
+  await page.locator(".tb-title h1", { hasText: "Rote piece" }).waitFor();
+  await page.locator(".pdf-page canvas").first().waitFor();
+  await swipe(150, 650);
+  await page.locator(".tb-title h1", { hasText: "Brother John" }).waitFor();
+  await page.locator(".pdf-page canvas").first().waitFor();
+  await swipe(650, 150); // two-page piece, on page 1: swipe turns the page, not the item
+  await page.getByText("p. 13 of 12–13").waitFor();
+  assert.equal(await page.locator(".tb-title h1").innerText(), "Brother John");
+  await swipe(650, 150); // now on its last page: swipe goes on to the next item
+  await page.locator(".tb-title h1", { hasText: "Rote piece" }).waitFor();
+  await page.screenshot({ path: join(shots, "item-next.png") });
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.locator(".keep-going").waitFor();
 
   step("Dad stars unit 1 core items → Done badge");
   await page.goto(URL);
