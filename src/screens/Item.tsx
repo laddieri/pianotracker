@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useApp } from "../lib/store";
 import { useDad } from "../lib/dad";
-import { findItem } from "../lib/books";
+import { defaultMainBook, findItem, getBook } from "../lib/books";
+import { neighbours } from "../lib/navigation";
 import { trackKey } from "../lib/db";
-import { back, go } from "../lib/router";
+import { back, go, replace } from "../lib/router";
 import { useLongPress, useStoredFileUrl, useWakeLock } from "../lib/hooks";
 import { statusOf } from "../lib/progress";
 import { PageViewer } from "../components/PageViewer";
@@ -11,7 +12,7 @@ import { TrackBar } from "../components/TrackBar";
 import { StatusIcon } from "../components/Icons";
 
 export function ItemScreen({ itemId }: { itemId: string }) {
-  const { progress, bookStates, setLearning, setStar, setSpeed } = useApp();
+  const { progress, bookStates, settings, setLearning, setStar, setSpeed } = useApp();
   const dad = useDad();
   const ref = findItem(itemId);
   const [shownPage, setShownPage] = useState<number | null>(null);
@@ -40,6 +41,10 @@ export function ItemScreen({ itemId }: { itemId: string }) {
   const pageLabel =
     item.pageEnd > item.page ? `p. ${shownPage ?? item.page} of ${item.page}–${item.pageEnd}` : `p. ${item.page}`;
   const unitLabel = book.role === "review" ? `Warm-up · ${unit.title}` : unit.title;
+  const mainBook = getBook(settings.mainBookId) ?? defaultMainBook();
+  const { prev, next } = neighbours(item.id, settings.warmupItemIds, mainBook, progress);
+  const goNext = next ? () => replace("item", next.id) : undefined;
+  const goPrev = prev ? () => replace("item", prev.id) : undefined;
 
   const herButton =
     st === "starred" ? (
@@ -76,10 +81,28 @@ export function ItemScreen({ itemId }: { itemId: string }) {
           <span className="tb-unit">{unitLabel}</span>
         </div>
         <span className="tb-page">{pageLabel}</span>
+        {next && (
+          <button className="next-btn" onClick={goNext} aria-label={`Next: ${next.title}`}>
+            Next
+            <svg viewBox="0 0 24 24" aria-hidden>
+              <path d="M9 5l7 7-7 7" fill="none" />
+            </svg>
+          </button>
+        )}
       </header>
 
       <main className="page-area">
-        <PageViewer bookId={book.id} offset={offset} pageStart={item.page} pageEnd={item.pageEnd} onPageChange={setShownPage} />
+        <PageViewer
+          bookId={book.id}
+          offset={offset}
+          pageStart={item.page}
+          pageEnd={item.pageEnd}
+          onPageChange={setShownPage}
+          onNextItem={goNext}
+          onPrevItem={goPrev}
+          nextLabel={next?.title}
+          prevLabel={prev?.title}
+        />
       </main>
 
       <footer className="bottom">

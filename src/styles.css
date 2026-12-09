@@ -202,7 +202,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   scrollbar-width: none;
 }
 .strip::-webkit-scrollbar { display: none; }
-.slide { flex: 0 0 100%; height: 100%; overflow-y: auto; scroll-snap-align: start; overscroll-behavior: contain; }
+.slide { flex: 0 0 100%; height: 100%; overflow-x: hidden; overflow-y: auto; scroll-snap-align: start; overscroll-behavior-x: auto; overscroll-behavior-y: contain; }
 .pdf-page { width: 100%; }
 .pdf-page canvas { background: #fff; box-shadow: 0 1px 6px rgba(15, 23, 42, 0.12); }
 .pdf-page canvas { display: block; margin: 0 auto; }
@@ -226,6 +226,24 @@ button:disabled { opacity: 0.45; cursor: default; }
 }
 .edge.left { left: 0; border-radius: 0 16px 16px 0; }
 .edge.right { right: 0; border-radius: 16px 0 0 16px; }
+/* At the first/last page the edge tab moves to the previous/next item instead. */
+.edge.item { background: rgba(194, 65, 12, 0.14); color: var(--orange); }
+.next-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--tap);
+  padding: 0 10px 0 20px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--orange);
+  color: #fff;
+  font-family: var(--heading);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.next-btn svg { width: 26px; height: 26px; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 
 .bottom {
   border-top: 2px solid var(--line);
