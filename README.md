@@ -44,7 +44,10 @@ Dad mode, load each book once; after that everything works offline.
 
 - **Eleanor:** Home → **Keep going**, or tap any item. Tick **I'm learning it**. Speed chips
   (50–100, ± for 5% steps) slow the backing track without changing pitch; each song remembers its
-  speed. The screen stays awake on the item screen.
+  speed. The screen stays awake on the item screen. To move on, tap **Next** (top right), or swipe
+  left / tap the right-edge tab past the last page; swipe right on the first page to go back one.
+  Next follows book order (warm-up songs first, then on to where "Keep going" would go), and
+  Back always returns straight to Home.
 - **Dad mode:** long-press the book title (Home) or the item title (item screen) and enter the
   4-digit PIN (set on first use). Star/unstar items, and in **Dad tools**: load a book, calibrate
   pages, set warm-up songs, export/import progress, remove a book's files, reset progress. Dad
