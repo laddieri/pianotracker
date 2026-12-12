@@ -339,6 +339,11 @@ try {
   const pageBox = await page.locator(".pdf-page canvas").first().boundingBox();
   const sideBox = await page.locator(".bottom").boundingBox();
   assert.ok(pageBox.height >= 780, `page should fill the height, got ${pageBox.height}px`);
+  // Trimmed to the printed area (x y w h as fractions of the page): a good part of the paper is gone.
+  const [, , cw, ch] = (await page.locator(".pdf-page").first().getAttribute("data-crop")).split(" ").map(Number);
+  assert.ok(cw < 0.95 && ch < 0.95, `white margins trimmed, showing ${cw} × ${ch} of the page`);
+  const crops = await page.locator(".pdf-page").evaluateAll((els) => els.map((e) => e.dataset.crop));
+  assert.equal(new Set(crops).size, 1, "both pages of the song trimmed alike");
   assert.ok(sideBox.x >= pageBox.x + pageBox.width, "controls sit beside the page, not under it");
   assert.ok(sideBox.width <= 262, `sidebar is slim, got ${sideBox.width}px`);
   const lvs = await page.getByRole("slider", { name: "Volume" }).boundingBox();
@@ -546,6 +551,17 @@ try {
   const pbackup = JSON.parse(readFileSync(await pdl2.path(), "utf8"));
   assert.equal(pbackup.settings.practiceGoalMinutes, 15);
   assert.equal(pbackup.practiceDays.filter((d) => d.met).length, 2, "backup holds the practice days");
+
+  step("Dad can switch margin trimming off");
+  await page.getByLabel(/Trim the white margins/).uncheck();
+  await page.getByRole("button", { name: "Home" }).click();
+  await page.locator(".unit", { hasText: "Unit 1" }).locator(".item-open", { hasText: "Far, Far Away" }).click();
+  await page.locator(".pdf-page canvas").first().waitFor();
+  await page.waitForFunction(() => {
+    const c = document.querySelector(".pdf-page canvas");
+    return c && Math.abs(c.getBoundingClientRect().width / c.getBoundingClientRect().height - 595 / 842) < 0.01; // A4
+  }); // whole page again
+  assert.equal(await page.locator(".pdf-page[data-crop]").count(), 0);
 
   assert.deepEqual(errors, [], "no page errors");
   console.log("\nE2E PASSED");

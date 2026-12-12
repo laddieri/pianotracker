@@ -274,6 +274,10 @@ export function DadMenu() {
               <span>Full screen on first tap (hides Chrome's toolbar and Android's bars)</span>
             </label>
           )}
+          <label className="check">
+            <input type="checkbox" checked={app.settings.trimMargins} onChange={(e) => app.setTrimMargins(e.target.checked)} />
+            <span>Trim the white margins around the music (bigger notes)</span>
+          </label>
           <div className="row">
             <button className="btn ghost" onClick={dad.changePin}>
               Change PIN
