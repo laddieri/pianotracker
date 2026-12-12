@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useApp } from "../lib/store";
 import { useDad } from "../lib/dad";
 import { defaultMainBook, findItem, getBook, shortTitle } from "../lib/books";
@@ -8,7 +8,7 @@ import { trackKey } from "../lib/db";
 import { back, go, replace } from "../lib/router";
 import { useLongPress, useStoredFileUrl, useWakeLock } from "../lib/hooks";
 import { statusOf } from "../lib/progress";
-import { PageViewer } from "../components/PageViewer";
+import { PageViewer, type PageViewerHandle } from "../components/PageViewer";
 import { TrackBar } from "../components/TrackBar";
 import { StatusIcon } from "../components/Icons";
 
@@ -17,6 +17,7 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
   const dad = useDad();
   const ref = findItem(itemId);
   const [shownPage, setShownPage] = useState<number | null>(null);
+  const viewer = useRef<PageViewerHandle>(null);
   const longPress = useLongPress(() => !dad.active && dad.openPrompt());
   useWakeLock(true);
 
@@ -50,6 +51,12 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
     fromWarmup && warmupIds.includes(target.id) ? replace("item", target.id, "warmup") : replace("item", target.id);
   const goNext = next ? () => open(next) : undefined;
   const goPrev = prev ? () => open(prev) : undefined;
+  // One Next button: turns to the song's next page first, then moves on to the next item.
+  const morePages = (shownPage ?? item.page) < item.pageEnd;
+  const onNext = () => {
+    if (viewer.current?.nextPage()) return;
+    goNext?.();
+  };
 
   const herButton =
     st === "starred" ? (
@@ -86,8 +93,8 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
           <span className="tb-unit">{unitLabel}</span>
         </div>
         <span className="tb-page">{pageLabel}</span>
-        {next && (
-          <button className="next-btn" onClick={goNext} aria-label={`Next: ${next.title}`}>
+        {(morePages || next) && (
+          <button className="next-btn" onClick={onNext} aria-label={morePages ? "Next page" : `Next: ${next!.title}`}>
             Next
             <svg viewBox="0 0 24 24" aria-hidden>
               <path d="M9 5l7 7-7 7" fill="none" />
@@ -98,6 +105,7 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
 
       <main className="page-area">
         <PageViewer
+          ref={viewer}
           bookId={book.id}
           offset={offset}
           pageStart={item.page}
@@ -105,8 +113,6 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
           onPageChange={setShownPage}
           onNextItem={goNext}
           onPrevItem={goPrev}
-          nextLabel={next?.title}
-          prevLabel={prev?.title}
         />
       </main>
 
