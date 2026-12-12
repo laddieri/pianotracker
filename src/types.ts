@@ -1,3 +1,4 @@
+import type { PracticeDay } from "./lib/practice";
 // Book maps (books/*.json). Only titles, page numbers and file names.
 export type ItemType = "piece" | "scale" | "finger" | "rote" | "compose";
 
@@ -73,5 +74,7 @@ export interface ProgressExport {
   version: 1;
   exportedAt: string;
   records: ProgressRecord[];
-  settings?: { warmupItemIds?: string[] };
+  settings?: { warmupItemIds?: string[]; practiceGoalMinutes?: number };
+  /** Daily practice time (added later; older backups don't have it). */
+  practiceDays?: PracticeDay[];
 }

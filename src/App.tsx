@@ -11,6 +11,8 @@ import { Calibrate } from "./screens/dad/Calibrate";
 import { Warmup } from "./screens/dad/Warmup";
 import { PinPad } from "./components/PinPad";
 import { useFullscreenOnTap } from "./lib/fullscreen";
+import { PracticeProvider } from "./lib/practiceTimer";
+import { GoalMetBanner } from "./components/PracticeRing";
 
 function Routes() {
   const route = useRoute();
@@ -45,8 +47,11 @@ export function App() {
   return (
     <AppProvider>
       <DadProvider>
-        <Routes />
-        <PinPad />
+        <PracticeProvider>
+          <Routes />
+          <GoalMetBanner />
+          <PinPad />
+        </PracticeProvider>
       </DadProvider>
     </AppProvider>
   );

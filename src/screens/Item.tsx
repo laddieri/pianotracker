@@ -11,6 +11,8 @@ import { statusOf } from "../lib/progress";
 import { PageViewer, type PageViewerHandle } from "../components/PageViewer";
 import { TrackBar } from "../components/TrackBar";
 import { StatusIcon } from "../components/Icons";
+import { PracticeRing } from "../components/PracticeRing";
+import { usePracticeTime } from "../lib/practiceTimer";
 
 // Set when going back from a song's first page, so the previous song opens on its last page.
 let openAtEndId: string | null = null;
@@ -27,6 +29,7 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
   const viewer = useRef<PageViewerHandle>(null);
   const longPress = useLongPress(() => !dad.active && dad.openPrompt());
   useWakeLock(true);
+  usePracticeTime();
 
   const hasTrack = !!ref?.item.track && !!ref && !!bookStates[ref.book.id]?.tracks[itemId];
   const track = useStoredFileUrl(hasTrack && ref ? trackKey(ref.book.id, itemId) : undefined);
@@ -141,6 +144,7 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
           onPrevItem={goPrev}
           startAtEnd={startAtEnd}
         />
+        <PracticeRing where="item" />
       </main>
 
       <footer className="bottom">

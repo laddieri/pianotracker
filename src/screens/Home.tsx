@@ -7,6 +7,7 @@ import { go, replace } from "../lib/router";
 import { useLongPress } from "../lib/hooks";
 import { StatusIcon, TYPE_LABEL } from "../components/Icons";
 import type { BookItem } from "../types";
+import { PracticeRing } from "../components/PracticeRing";
 
 function ItemRow({ item, warmup = false }: { item: BookItem; warmup?: boolean }) {
   const { progress, setStar } = useApp();
@@ -144,6 +145,7 @@ export function Home({ bookId }: { bookId?: string }) {
           </section>
         );
       })}
+      <PracticeRing where="home" />
     </div>
   );
 }

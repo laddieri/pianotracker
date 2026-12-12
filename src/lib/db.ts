@@ -1,5 +1,6 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
 import type { BookLocalState, ProgressRecord, StoredFile } from "../types";
+import type { PracticeDay } from "./practice";
 
 // Progress and file blobs live in separate object stores (SPEC §8).
 interface PianoDB extends DBSchema {
@@ -7,18 +8,23 @@ interface PianoDB extends DBSchema {
   files: { key: string; value: StoredFile; indexes: { byBook: string } };
   books: { key: string; value: BookLocalState };
   settings: { key: string; value: unknown };
+  practice: { key: string; value: PracticeDay };
 }
 
 let dbPromise: Promise<IDBPDatabase<PianoDB>> | null = null;
 
 export function db() {
-  dbPromise ??= openDB<PianoDB>("pianotracker", 1, {
-    upgrade(d) {
-      d.createObjectStore("progress", { keyPath: "itemId" });
-      const files = d.createObjectStore("files", { keyPath: "key" });
-      files.createIndex("byBook", "bookId");
-      d.createObjectStore("books", { keyPath: "bookId" });
-      d.createObjectStore("settings");
+  dbPromise ??= openDB<PianoDB>("pianotracker", 2, {
+    upgrade(d, oldVersion) {
+      if (oldVersion < 1) {
+        d.createObjectStore("progress", { keyPath: "itemId" });
+        const files = d.createObjectStore("files", { keyPath: "key" });
+        files.createIndex("byBook", "bookId");
+        d.createObjectStore("books", { keyPath: "bookId" });
+        d.createObjectStore("settings");
+      }
+      // v2: daily practice time, one record per local date.
+      if (oldVersion < 2) d.createObjectStore("practice", { keyPath: "date" });
     },
   });
   return dbPromise;
@@ -37,6 +43,15 @@ export async function putManyProgress(rs: ProgressRecord[]) {
 }
 export async function clearProgress() {
   await (await db()).clear("progress");
+}
+
+// ---------- practice days ----------
+export async function getAllPracticeDays(): Promise<PracticeDay[]> {
+  return (await db()).getAll("practice");
+}
+export async function putPracticeDays(days: PracticeDay[]) {
+  const tx = (await db()).transaction("practice", "readwrite");
+  await Promise.all([...days.map((d) => tx.store.put(d)), tx.done]);
 }
 
 // ---------- settings ----------
