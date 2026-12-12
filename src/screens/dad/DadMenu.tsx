@@ -195,6 +195,16 @@ export function DadMenu() {
 
         <section className="card">
           <h2>Other</h2>
+          {document.fullscreenEnabled && (
+            <label className="check fs-toggle">
+              <input
+                type="checkbox"
+                checked={app.settings.autoFullscreen}
+                onChange={(e) => app.setAutoFullscreen(e.target.checked)}
+              />
+              <span>Full screen on first tap (hides Chrome's toolbar and Android's bars)</span>
+            </label>
+          )}
           <div className="row">
             <button className="btn ghost" onClick={dad.changePin}>
               Change PIN

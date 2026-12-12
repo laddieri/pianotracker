@@ -10,12 +10,15 @@ import { LoadBook } from "./screens/dad/LoadBook";
 import { Calibrate } from "./screens/dad/Calibrate";
 import { Warmup } from "./screens/dad/Warmup";
 import { PinPad } from "./components/PinPad";
+import { useFullscreenOnTap } from "./lib/fullscreen";
 
 function Routes() {
   const route = useRoute();
-  const { ready } = useApp();
+  const { ready, settings } = useApp();
   const dad = useDad();
   const isDadRoute = route[0] === "dad";
+  // Not on Dad tools: the file picker and downloads need the normal screen.
+  useFullscreenOnTap(settings.autoFullscreen && !isDadRoute);
 
   // Dad screens need Dad mode; when it times out, fall back to Home.
   useEffect(() => {

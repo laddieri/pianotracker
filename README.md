@@ -76,4 +76,7 @@ rename them), rebuild, then load its files and calibrate in Dad mode.
   full screen height so she doesn't have to scroll mid-song, with the title and controls in a
   right-hand sidebar.
 - Dad mode isn't dropped while the system file picker is open (Android backgrounds the page then).
+- Full screen: the first tap after opening (outside Dad tools) enters full screen, hiding
+  Chrome's toolbar and Android's bars; browsers only allow this from a tap. Back or switching
+  apps exits it and the next tap re-enters. Switch it off in Dad tools → Other.
 - Hash routing (`#/item/<id>`) so deep links work on any static host and offline.

@@ -27,6 +27,16 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 800, height: 1280 }, deviceScaleFactor: 1, hasTouch: true, acceptDownloads: true });
 const page = await ctx.newPage();
 page.setDefaultTimeout(15000);
+// Record full-screen requests instead of entering full screen: headless Chrome shrinks its
+// window to an 800x600 "screen" in full screen, so taps lower down would be dropped. (On a
+// real tablet full screen covers the whole display.)
+await page.addInitScript(() => {
+  window.__fsRequests = 0;
+  Element.prototype.requestFullscreen = function () {
+    window.__fsRequests++;
+    return Promise.resolve();
+  };
+});
 const errors = [];
 page.on("pageerror", (e) => errors.push(String(e)));
 const step = (s) => console.log("•", s);
@@ -309,6 +319,27 @@ try {
   await page.locator(".unit.warmup").waitFor();
   await page.goto(URL + "#/item/primer-c.u1.melanie-mouse");
   await page.getByText("The book isn't on this tablet yet.").waitFor();
+
+  step("full screen on a tap; not in Dad tools; can be switched off");
+  const fsRequests = () => page.evaluate(() => window.__fsRequests);
+  const resetFs = () => page.evaluate(() => (window.__fsRequests = 0));
+  await page.goto(URL);
+  await page.locator(".book-title").waitFor();
+  assert.equal(await fsRequests(), 0, "not before a tap");
+  await page.locator(".subtitle").click();
+  assert.ok((await fsRequests()) > 0, "a tap on Home asks for full screen");
+  await longPress(page.locator(".book-title"));
+  await pin("1234");
+  await page.getByRole("button", { name: "Dad tools" }).click();
+  await page.locator(".dad-screen h2", { hasText: "Other" }).waitFor();
+  await resetFs();
+  await page.locator(".dad-screen h2", { hasText: "Other" }).click();
+  assert.equal(await fsRequests(), 0, "no full screen from taps in Dad tools");
+  await page.getByLabel(/Full screen on first tap/).uncheck();
+  await page.getByRole("button", { name: "Home" }).click();
+  await resetFs();
+  await page.locator(".subtitle").click();
+  assert.equal(await fsRequests(), 0, "switched off");
 
   assert.deepEqual(errors, [], "no page errors");
   console.log("\nE2E PASSED");
