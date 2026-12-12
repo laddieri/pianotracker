@@ -73,6 +73,7 @@ rename them), rebuild, then load its files and calibrate in Dad mode.
 - `mergeRecord` in `src/lib/progress.ts` implements the §8 conflict rule (latest wins; a Dad star
   is never undone by a child write). Progress import uses it ("Merge"), or "Replace everything".
 - Page fit: fit-to-width in portrait (per spec); in landscape the whole page is fitted to the
-  available height so she doesn't have to scroll mid-song.
+  full screen height so she doesn't have to scroll mid-song, with the title and controls in a
+  right-hand sidebar.
 - Dad mode isn't dropped while the system file picker is open (Android backgrounds the page then).
 - Hash routing (`#/item/<id>`) so deep links work on any static host and offline.

@@ -426,9 +426,51 @@ button:disabled { opacity: 0.45; cursor: default; }
 .lead { font-size: 1.25rem; }
 .cert { position: relative; height: 70vh; margin: 16px 0; border: 2px solid var(--gold); border-radius: var(--radius); overflow: hidden; }
 
-@media (orientation: landscape) and (max-height: 820px) {
-  .bottom { flex-direction: row; flex-wrap: wrap; align-items: center; }
-  .bottom .trackbar { flex: 1 1 560px; }
-  .star-rule { order: 3; flex-basis: 100%; }
-  .topbar { min-height: 60px; }
+/* Landscape: a portrait page leaves empty space at the sides, so the title and controls
+   move into a right-hand sidebar and the music gets the full screen height. */
+@media (orientation: landscape) {
+  .item-screen {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(290px, 28vw, 370px);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas: "page top" "page side";
+  }
+  .item-screen > .page-area { grid-area: page; }
+  .item-screen > .topbar {
+    grid-area: top;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 0;
+    padding: 10px 14px 0;
+    border-bottom: 0;
+    border-left: 2px solid var(--line);
+  }
+  .item-screen > .topbar .tb-title { order: 5; flex: 1 0 100%; }
+  .item-screen > .topbar .tb-title h1 { white-space: normal; font-size: 1.4rem; }
+  .item-screen > .topbar .tb-page { margin-left: auto; }
+  .item-screen > .bottom {
+    grid-area: side;
+    justify-content: flex-start;
+    gap: 14px;
+    padding: 12px 14px 14px;
+    padding-bottom: max(14px, env(safe-area-inset-bottom));
+    border-top: 0;
+    border-left: 2px solid var(--line);
+    overflow-y: auto;
+  }
+  .item-screen .trackbar { gap: 12px; }
+  .item-screen .transport { flex-wrap: wrap; }
+  .item-screen .scrub { order: 5; flex: 1 0 100%; }
+  .item-screen .time { margin-left: auto; }
+  .item-screen .speeds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .item-screen .speed-now { order: -1; grid-column: 1 / -1; text-align: left; min-width: 0; }
+  .item-screen .speed-now::before { content: "Speed "; color: var(--muted); font-family: var(--body); font-size: 1rem; }
+  .item-screen .chip,
+  .item-screen .step { min-width: 0; width: 100%; }
+  .item-screen .star-rule { text-align: left; }
+  .item-screen .her-row { flex-direction: column; align-items: stretch; margin-top: auto; }
+  .item-screen .learning-btn,
+  .item-screen .earned,
+  .item-screen .dad-star.big { justify-content: center; }
+  .item-screen .earned { font-size: 1.15rem; padding: 0 16px 0 12px; }
 }

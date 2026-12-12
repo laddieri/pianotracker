@@ -276,10 +276,23 @@ try {
   await page.getByRole("button", { name: "Play" }).waitFor();
   await ctx.setOffline(false);
 
-  step("landscape layout");
+  step("landscape: controls in a sidebar, page uses the full height");
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(800);
   await page.screenshot({ path: join(shots, "item-landscape.png") });
+  const pageBox = await page.locator(".pdf-page canvas").first().boundingBox();
+  const sideBox = await page.locator(".bottom").boundingBox();
+  assert.ok(pageBox.height >= 780, `page should fill the height, got ${pageBox.height}px`);
+  assert.ok(sideBox.x >= pageBox.x + pageBox.width, "controls sit beside the page, not under it");
+  for (const name of ["Play", "Start again", "70", "100"]) {
+    const b = await page.getByRole("button", { name, exact: true }).boundingBox();
+    assert.ok(b && b.y + b.height <= 800, `${name} visible without scrolling`);
+  }
+  const lb = await page.locator(".her-row").boundingBox();
+  assert.ok(lb.y + lb.height <= 800, "learning/star row visible without scrolling");
+  await page.setViewportSize({ width: 1280, height: 720 }); // Chrome tab with its toolbar showing
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: join(shots, "item-landscape-720.png") });
 
   step("remove book files keeps progress");
   await page.setViewportSize({ width: 800, height: 1280 });
