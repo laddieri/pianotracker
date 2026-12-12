@@ -7,6 +7,8 @@ import { defaultMainBook } from "./books";
 interface Settings {
   mainBookId: string;
   warmupItemIds: string[];
+  /** Go full screen (hiding Chrome's toolbar and Android's bars) on the first tap. */
+  autoFullscreen: boolean;
 }
 
 interface AppState {
@@ -19,6 +21,7 @@ interface AppState {
   setSpeed(itemId: string, speed: number): Promise<void>;
   setWarmup(ids: string[]): Promise<void>;
   setMainBook(id: string): Promise<void>;
+  setAutoFullscreen(on: boolean): Promise<void>;
   replaceProgress(records: ProgressRecord[]): Promise<void>;
   reloadBooks(): Promise<void>;
 }
@@ -29,7 +32,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [progress, setProgress] = useState<ProgressMap>({});
   const [bookStates, setBookStates] = useState<Record<string, BookLocalState>>({});
-  const [settings, setSettings] = useState<Settings>({ mainBookId: defaultMainBook()?.id ?? "", warmupItemIds: [] });
+  const [settings, setSettings] = useState<Settings>({
+    mainBookId: defaultMainBook()?.id ?? "",
+    warmupItemIds: [],
+    autoFullscreen: true,
+  });
   const progressRef = useRef(progress);
   progressRef.current = progress;
 
@@ -40,13 +47,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const [recs, main, warm] = await Promise.all([
+      const [recs, main, warm, fs] = await Promise.all([
         store.getAllProgress(),
         store.getSetting<string>("mainBookId"),
         store.getSetting<string[]>("warmupItemIds"),
+        store.getSetting<boolean>("autoFullscreen"),
       ]);
       setProgress(Object.fromEntries(recs.map((r) => [r.itemId, r])));
-      setSettings((s) => ({ mainBookId: main ?? s.mainBookId, warmupItemIds: warm ?? [] }));
+      setSettings((s) => ({ mainBookId: main ?? s.mainBookId, warmupItemIds: warm ?? [], autoFullscreen: fs ?? true }));
       await reloadBooks();
       setReady(true);
     })();
@@ -70,6 +78,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       async setWarmup(ids) {
         setSettings((s) => ({ ...s, warmupItemIds: ids }));
         await store.setSetting("warmupItemIds", ids);
+      },
+      async setAutoFullscreen(on) {
+        setSettings((s) => ({ ...s, autoFullscreen: on }));
+        await store.setSetting("autoFullscreen", on);
+        if (!on && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
       },
       async setMainBook(id) {
         setSettings((s) => ({ ...s, mainBookId: id }));
