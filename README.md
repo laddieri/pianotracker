@@ -44,7 +44,7 @@ pick a single `.zip` holding the PDF and all the MP3s.
 
 ## Using it
 
-- **Eleanor:** Home → **Keep going**, or tap any item. The **Book** menu at the top switches books: the main
+- **The student:** Home → **Keep going**, or tap any item. The **Book** menu at the top switches books: the main
   book has Keep going and the warm-ups; the review book (Primer C) can be browsed in full. Tick **I'm learning it**. The **Speed**
   button opens a small picker (50–100, ± for 5% steps) that slows the backing track without changing
   pitch; each song remembers its speed. Volume is one setting for every song: a tall slider in the
