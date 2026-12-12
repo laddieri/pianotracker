@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import * as store from "./db";
 import { useDad } from "./dad";
 import { useApp } from "./store";
-import { defaultMainBook, getBook } from "./books";
+import { currentBook } from "./books";
 import {
   addListen,
   addPractice,
@@ -247,8 +247,7 @@ export function useTrackAccess(itemId: string): TrackAccess {
   const lockedFor = dad.active ? 0 : p.lockedForSeconds;
   if (lockedFor <= 0) return { state: "open", lockedFor: 0 };
   if (p.listeningId === itemId) return { state: "listening", lockedFor };
-  const main = getBook(settings.mainBookId) ?? defaultMainBook();
-  const eligible = oneListenItemIds(main, progress).has(itemId);
+  const eligible = oneListenItemIds(currentBook(settings.currentBookId), progress).has(itemId);
   const used = !!p.days[p.today]?.listened?.includes(itemId);
   if (eligible && !used) return { state: "free", lockedFor };
   return { state: "locked", lockedFor, used: eligible && used };

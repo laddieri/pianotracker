@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../lib/store";
 import { useDad } from "../../lib/dad";
-import { BOOKS, findItem, trackItems } from "../../lib/books";
+import { BOOKS, currentBook, findItem, shortTitle, trackItems } from "../../lib/books";
 import { go } from "../../lib/router";
 import { removeBookFiles } from "../../lib/db";
 import { forgetBookPdf } from "../../lib/pdf";
@@ -28,7 +28,9 @@ export function DadMenu() {
     storageInfo().then(setInfo);
   }, [app.bookStates]);
 
-  const mainBooks = BOOKS.filter((b) => b.role === "main");
+  const current = currentBook(app.settings.currentBookId);
+  const warmupHidden =
+    app.settings.warmupItemIds.length > 0 && app.settings.warmupItemIds.every((id) => findItem(id)?.book.id === current?.id);
   const warmTitles = app.settings.warmupItemIds.map((id) => findItem(id)?.item.title ?? id);
 
   const doExport = () =>
@@ -104,7 +106,7 @@ export function DadMenu() {
             return (
               <div className="book-row" key={b.id}>
                 <div className="book-info">
-                  <b>{b.title}</b> <span className="tag">{b.role === "main" ? "Main book" : "Warm-up book"}</span>
+                  <b>{b.title}</b> {b.id === current?.id && <span className="tag">Current book</span>}
                   <div className="muted">
                     {s?.pdfName ? `PDF ✓ (${mb(s.pdfSize)}) · ${nTracks} of ${total} tracks` : "Not loaded"}
                     {" · "}
@@ -125,18 +127,20 @@ export function DadMenu() {
               </div>
             );
           })}
-          {mainBooks.length > 1 && (
-            <label className="field">
-              Main book on Home:{" "}
-              <select value={app.settings.mainBookId} onChange={(e) => app.setMainBook(e.target.value)}>
-                {mainBooks.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          <label className="field current-book">
+            <b>Current book:</b>{" "}
+            <select value={current?.id} onChange={(e) => app.setCurrentBook(e.target.value)} aria-label="Current book">
+              {BOOKS.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.title}
+                </option>
+              ))}
+            </select>
+            <span className="muted">
+              {" "}
+              Keep going, the units' Done badges and the celebration follow it. The other books stay browsable.
+            </span>
+          </label>
           {info && (
             <p className="muted">
               Storage: {mb(info.usage)} used.{" "}
@@ -152,6 +156,11 @@ export function DadMenu() {
         <section className="card">
           <h2>Warm-up songs</h2>
           <p className="muted">{warmTitles.length ? warmTitles.join(" · ") : "None chosen."}</p>
+          {warmupHidden && (
+            <p className="muted">
+              Hidden on Home while {current && shortTitle(current)} is the current book (these songs are in its units).
+            </p>
+          )}
           <button className="btn" onClick={() => go("dad", "warmup")}>
             Set warm-up songs
           </button>

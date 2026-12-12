@@ -15,12 +15,22 @@ export function getBook(id: string): BookMap | undefined {
   return BOOKS.find((b) => b.id === id);
 }
 
-export function defaultMainBook(): BookMap | undefined {
-  return BOOKS.find((b) => b.role === "main") ?? BOOKS[0];
+/** The book she works through first (see docs/teaching-plan.md). Dad changes it in Dad tools. */
+export const DEFAULT_CURRENT_BOOK_ID = "primer-c";
+
+export function defaultCurrentBook(): BookMap | undefined {
+  return getBook(DEFAULT_CURRENT_BOOK_ID) ?? BOOKS[0];
 }
 
-export function reviewBooks(): BookMap[] {
-  return BOOKS.filter((b) => b.role === "review");
+/** The current book: Keep going, unit "Done!" badges, the celebration and the one-listen unit follow it. */
+export function currentBook(id: string): BookMap | undefined {
+  return getBook(id) ?? defaultCurrentBook();
+}
+
+/** The books that aren't current: browsable, and where warm-up songs come from. */
+export function otherBooks(currentId: string): BookMap[] {
+  const cur = currentBook(currentId);
+  return BOOKS.filter((b) => b.id !== cur?.id);
 }
 
 export interface ItemRef {

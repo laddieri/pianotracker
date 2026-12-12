@@ -3,7 +3,6 @@
   "id": "primer-d",
   "title": "Supersonics Primer D",
   "series": "Supersonics Piano",
-  "role": "main",
   "pdfFile": "Supersonics Primer D.pdf",
   "pdfPageOffset": null,
   "pdfPageOffsetNote": "PDF page index = printed page number + offset. Set during import calibration (Dad mode).",

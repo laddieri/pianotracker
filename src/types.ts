@@ -26,7 +26,6 @@ export interface BookMap {
   id: string;
   title: string;
   series?: string;
-  role: "main" | "review";
   pdfFile: string;
   pdfPageOffset: number | null;
   certificatePage?: number;
