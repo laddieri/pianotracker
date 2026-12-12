@@ -1,14 +1,21 @@
 import type { ProgressExport, ProgressMap, ProgressRecord } from "../types";
 import { isValidRecord } from "./progress";
+import { isValidDay, type PracticeDay, type PracticeDays } from "./practice";
 
-export function buildExport(progress: ProgressMap, warmupItemIds: string[]): ProgressExport {
+export function buildExport(
+  progress: ProgressMap,
+  warmupItemIds: string[],
+  practiceDays: PracticeDays = {},
+  practiceGoalMinutes = 0,
+): ProgressExport {
   return {
     app: "pianotracker",
     kind: "progress",
     version: 1,
     exportedAt: new Date().toISOString(),
     records: Object.values(progress),
-    settings: { warmupItemIds },
+    settings: { warmupItemIds, practiceGoalMinutes },
+    practiceDays: Object.values(practiceDays),
   };
 }
 
@@ -24,12 +31,26 @@ export function downloadExport(data: ProgressExport) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-export function parseExport(text: string): { records: ProgressRecord[]; warmupItemIds?: string[] } {
+export interface ParsedExport {
+  records: ProgressRecord[];
+  warmupItemIds?: string[];
+  practiceDays: PracticeDay[];
+  practiceGoalMinutes?: number;
+}
+
+export function parseExport(text: string): ParsedExport {
   const data = JSON.parse(text);
   const raw: unknown[] = Array.isArray(data) ? data : data?.records;
   if (!Array.isArray(raw)) throw new Error("This doesn't look like a progress backup.");
   const records = raw.filter(isValidRecord);
   if (records.length !== raw.length) throw new Error(`${raw.length - records.length} records in this file are not valid.`);
   const w = data?.settings?.warmupItemIds;
-  return { records, warmupItemIds: Array.isArray(w) && w.every((x: unknown) => typeof x === "string") ? w : undefined };
+  const days: unknown[] = Array.isArray(data?.practiceDays) ? data.practiceDays : [];
+  const g = data?.settings?.practiceGoalMinutes;
+  return {
+    records,
+    warmupItemIds: Array.isArray(w) && w.every((x: unknown) => typeof x === "string") ? w : undefined,
+    practiceDays: days.filter(isValidDay),
+    practiceGoalMinutes: typeof g === "number" && g >= 0 ? g : undefined,
+  };
 }

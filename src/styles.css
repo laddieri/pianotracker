@@ -495,6 +495,78 @@ button:disabled { opacity: 0.45; cursor: default; }
   .last-btn, .next-btn { font-size: 0; gap: 0; padding: 0 12px; }
 }
 
+/* ---------- daily practice ring ---------- */
+.practice-ring {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px 6px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 2px solid var(--line);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+  color: var(--navy);
+  pointer-events: none; /* an overlay: swipes and taps go through to the page */
+  z-index: 4;
+}
+.practice-ring.item { position: absolute; left: 12px; bottom: 12px; }
+.practice-ring.home { position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); }
+.pr-dial { position: relative; width: 52px; height: 52px; flex: none; }
+.pr-dial svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.pr-bg { fill: none; stroke: var(--line); stroke-width: 7; }
+.pr-fg { fill: none; stroke: var(--orange); stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset 0.6s ease; }
+.pr-num { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--heading); font-weight: 700; font-size: 1.15rem; }
+.pr-text { display: flex; flex-direction: column; line-height: 1.2; font-size: 0.95rem; white-space: nowrap; }
+.pr-text b { font-family: var(--heading); font-size: 1.1rem; }
+.pr-extra { font-size: 0.8rem; color: var(--muted); }
+.practice-ring.met { border-color: var(--gold); background: rgba(255, 251, 235, 0.96); }
+.practice-ring.met .pr-fg { stroke: var(--gold); }
+.practice-ring.met .pr-num { color: #b45309; font-size: 1.5rem; }
+.practice-ring.met .pr-text b { color: #92400e; }
+.home { padding-bottom: 96px; } /* room to scroll past the ring */
+
+.goal-banner {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 14px 24px;
+  border-radius: 999px;
+  background: #fffbeb;
+  border: 3px solid var(--gold);
+  color: #92400e;
+  font-size: 1.15rem;
+  text-align: center;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.2);
+  pointer-events: none;
+  animation: banner-in 0.4s ease-out;
+}
+.goal-banner b { font-family: var(--heading); font-size: 1.3rem; }
+@keyframes banner-in { from { transform: translate(-50%, -30px); opacity: 0; } }
+
+/* Dad tools */
+.goal-row { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+.goal-step { width: var(--tap); padding: 0; font-size: 1.5rem; }
+.goal-value { font-family: var(--heading); font-size: 1.3rem; min-width: 190px; text-align: center; }
+.practice-history { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.practice-history li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 2px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.practice-history li.some { color: var(--navy); }
+.practice-history li.met { border-color: var(--gold); background: #fffbeb; color: #92400e; }
+.ph-min { font-weight: 700; font-size: 1rem; }
+.ph-mark { min-height: 1.1em; font-weight: 700; }
+
 /* ---------- modals & pin ---------- */
 .modal-back { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: grid; place-items: center; z-index: 10; padding: 16px; }
 .modal { background: #fff; border-radius: 24px; padding: 24px; max-width: 480px; width: 100%; }

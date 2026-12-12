@@ -8,14 +8,19 @@ import { forgetBookPdf } from "../../lib/pdf";
 import { mb, storageInfo, type StorageInfo } from "../../lib/storage";
 import { buildExport, downloadExport, parseExport } from "../../lib/backup";
 import { mergeProgress } from "../../lib/progress";
-import type { ProgressRecord } from "../../types";
+import { usePractice } from "../../lib/practiceTimer";
+import { addDays } from "../../lib/practice";
+import type { ParsedExport } from "../../lib/backup";
+
+const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function DadMenu() {
   const app = useApp();
   const dad = useDad();
+  const practice = usePractice();
   const [info, setInfo] = useState<StorageInfo | null>(null);
   const [confirm, setConfirm] = useState<null | { kind: "reset" } | { kind: "remove"; bookId: string }>(null);
-  const [pending, setPending] = useState<{ records: ProgressRecord[]; warmupItemIds?: string[] } | null>(null);
+  const [pending, setPending] = useState<ParsedExport | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const importInput = useRef<HTMLInputElement>(null);
 
@@ -26,7 +31,8 @@ export function DadMenu() {
   const mainBooks = BOOKS.filter((b) => b.role === "main");
   const warmTitles = app.settings.warmupItemIds.map((id) => findItem(id)?.item.title ?? id);
 
-  const doExport = () => downloadExport(buildExport(app.progress, app.settings.warmupItemIds));
+  const doExport = () =>
+    downloadExport(buildExport(app.progress, app.settings.warmupItemIds, practice.days, practice.goalMinutes));
 
   const onImportFile = async (f: File | undefined) => {
     dad.holdOpen(false);
@@ -45,6 +51,11 @@ export function DadMenu() {
     await app.replaceProgress(records);
     if (pending.warmupItemIds && (mode === "replace" || app.settings.warmupItemIds.length === 0)) {
       await app.setWarmup(pending.warmupItemIds);
+    }
+    // Practice history is only ever added to: a day keeps its longest time and stays met.
+    await practice.importDays(pending.practiceDays);
+    if (pending.practiceGoalMinutes !== undefined && (mode === "replace" || practice.goalMinutes === 0)) {
+      await practice.setGoal(pending.practiceGoalMinutes);
     }
     setMsg(`Imported ${pending.records.length} records (${mode}).`);
     setPending(null);
@@ -147,6 +158,56 @@ export function DadMenu() {
         </section>
 
         <section className="card">
+          <h2>Daily practice goal</h2>
+          <div className="goal-row">
+            <button
+              className="btn goal-step"
+              aria-label="Shorter goal"
+              disabled={practice.goalMinutes <= 0}
+              onClick={() => practice.setGoal(practice.goalMinutes <= 5 ? 0 : practice.goalMinutes - 5)}
+            >
+              −
+            </button>
+            <span className="goal-value" aria-live="polite">
+              {practice.goalMinutes ? `${practice.goalMinutes} minutes a day` : "Off"}
+            </span>
+            <button
+              className="btn goal-step"
+              aria-label="Longer goal"
+              disabled={practice.goalMinutes >= 120}
+              onClick={() => practice.setGoal(practice.goalMinutes + 5)}
+            >
+              +
+            </button>
+          </div>
+          <p className="muted">
+            Counts the time she has a song's page open (not in Dad mode). It pauses after 5 minutes with no tap and
+            no backing track playing. Off hides the ring.
+          </p>
+          <p>
+            Today: <b>{Math.floor(practice.todaySeconds / 60)} min</b>
+            {practice.todayMet && " · goal met ✓"}
+            {" · "}Goal met on <b>{practice.metDays}</b> {practice.metDays === 1 ? "day" : "days"}
+            {practice.streak > 0 && <> · 🔥 {practice.streak} in a row</>}
+          </p>
+          <ol className="practice-history" aria-label="Last 14 days">
+            {Array.from({ length: 14 }, (_, i) => addDays(practice.today, i - 13)).map((key) => {
+              const d = practice.days[key];
+              const [y, m, dd] = key.split("-").map(Number);
+              const wd = WEEKDAY[new Date(y, m - 1, dd).getDay()];
+              const mins = Math.floor((d?.seconds ?? 0) / 60);
+              return (
+                <li key={key} className={d?.met ? "met" : mins > 0 ? "some" : ""} title={key}>
+                  <span className="ph-day">{key === practice.today ? "Today" : wd}</span>
+                  <span className="ph-min">{mins}′</span>
+                  <span className="ph-mark">{d?.met ? "✓" : ""}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+
+        <section className="card">
           <h2>Backup</h2>
           <div className="row">
             <button className="btn" onClick={doExport}>
@@ -222,7 +283,10 @@ export function DadMenu() {
             {confirm.kind === "reset" ? (
               <>
                 <h2>Reset all progress?</h2>
-                <p>This clears every “learning” tick and every star. A backup file will be downloaded first.</p>
+                <p>
+                  This clears every “learning” tick and every star (practice time is kept). A backup file will be
+                  downloaded first.
+                </p>
               </>
             ) : (
               <>

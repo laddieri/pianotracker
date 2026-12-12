@@ -399,6 +399,89 @@ try {
   await page.locator(".subtitle").click();
   assert.equal(await fsRequests(), 0, "switched off");
 
+  step("daily practice goal: ring fills on song pages, pauses when idle, goal met, days tracked");
+  // Fake timers that still run in real time; runFor() jumps ahead, firing the app's 1 s ticks.
+  await page.clock.install();
+  await page.goto(URL);
+  await page.reload();
+  await page.locator(".book-title").waitFor();
+  assert.equal(await page.locator(".practice-ring").count(), 0, "no ring until Dad sets a goal");
+  const ring = page.locator(".practice-ring");
+  const ringMinutes = async () => {
+    const l = await ring.getAttribute("aria-label");
+    return Number(/(\d+) (?:of|minutes)/.exec(l)[1]);
+  };
+  await longPress(page.locator(".book-title"));
+  await pin("1234");
+  await page.getByRole("button", { name: "Dad tools" }).click();
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Longer goal" }).click();
+  await page.getByText("15 minutes a day").waitFor();
+  await page.getByRole("button", { name: "Home" }).click();
+  const m0 = await ringMinutes(); // earlier steps spent a little time on song pages
+  assert.ok(m0 <= 3, `little time so far, got ${m0}`);
+  await page.locator(".unit", { hasText: "Unit 1" }).locator(".item-open", { hasText: "Far, Far Away" }).click();
+  await page.locator(".pdf-page canvas").first().waitFor();
+  await page.clock.runFor(2 * 60_000);
+  assert.equal(await ringMinutes(), m0, "time in Dad mode doesn't count");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.locator(".dad-bar").getByRole("button", { name: "Done" }).click();
+  await page.locator(".unit", { hasText: "Unit 1" }).locator(".item-open", { hasText: "Far, Far Away" }).click();
+  await page.locator(".pdf-page canvas").first().waitFor();
+  await page.clock.runFor(2 * 60_000);
+  const m2 = await ringMinutes();
+  assert.ok(m2 >= m0 + 1 && m2 <= m0 + 3, `two minutes on the page count, ${m0} → ${m2}`);
+  await page.screenshot({ path: join(shots, "practice-ring.png") });
+  await page.clock.runFor(10 * 60_000); // no taps, no track: stops 5 minutes after the last tap
+  const m3 = await ringMinutes();
+  assert.ok(m3 >= m0 + 4 && m3 <= m0 + 6, `idle time stops counting, ${m0} → ${m3}`);
+  const tapPage = () => page.mouse.click(400, 500);
+  // A minute at a time (tapping now and then, as she would), then 5 s steps so the banner is still up.
+  const practiseUntilMet = async () => {
+    for (let i = 0; i < 20 && (await ringMinutes()) < 14; i++) {
+      await tapPage();
+      await page.clock.runFor(60_000);
+    }
+    await tapPage();
+    for (let i = 0; i < 40 && !(await ring.getAttribute("class")).includes("met"); i++) await page.clock.runFor(5000);
+  };
+  await practiseUntilMet();
+  await page.getByRole("status", { name: /^Goal met!/ }).waitFor();
+  await page.locator(".goal-banner", { hasText: "Goal met!" }).waitFor();
+  await page.screenshot({ path: join(shots, "practice-goal-met.png") });
+  await page.clock.runFor(7000);
+  assert.equal(await page.locator(".goal-banner").count(), 0, "banner goes away");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.locator(".practice-ring.home", { hasText: "Goal met on 1 day" }).waitFor();
+  await page.reload(); // saved
+  await page.locator(".practice-ring.home.met").waitFor();
+
+  step("next day: a new ring; meeting it again makes a 2-day streak");
+  const fakeNow = await page.evaluate(() => Date.now());
+  await page.clock.setSystemTime(fakeNow + 24 * 3600_000);
+  await page.clock.runFor(1500);
+  await page.getByRole("status", { name: "0 of 15 minutes today" }).waitFor();
+  await page.locator(".unit", { hasText: "Unit 1" }).locator(".item-open", { hasText: "Brother John" }).click();
+  await page.locator(".pdf-page canvas").first().waitFor();
+  await practiseUntilMet();
+  await page.locator(".goal-banner", { hasText: "2 days in a row" }).waitFor();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: join(shots, "practice-landscape.png") });
+  await page.setViewportSize({ width: 800, height: 1280 });
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.locator(".practice-ring.home", { hasText: "2 days in a row" }).waitFor();
+  await longPress(page.locator(".book-title"));
+  await pin("1234");
+  await page.getByRole("button", { name: "Dad tools" }).click();
+  await page.locator(".practice-history").waitFor();
+  assert.equal(await page.locator(".practice-history li.met").count(), 2, "two goal days in the history");
+  await page.locator(".dad-screen h2", { hasText: "Daily practice goal" }).scrollIntoViewIfNeeded();
+  await page.screenshot({ path: join(shots, "practice-dad.png") });
+  const [pdl2] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Export progress" }).click()]);
+  const pbackup = JSON.parse(readFileSync(await pdl2.path(), "utf8"));
+  assert.equal(pbackup.settings.practiceGoalMinutes, 15);
+  assert.equal(pbackup.practiceDays.filter((d) => d.met).length, 2, "backup holds the practice days");
+
   assert.deepEqual(errors, [], "no page errors");
   console.log("\nE2E PASSED");
 } catch (e) {

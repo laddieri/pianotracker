@@ -53,10 +53,17 @@ pick a single `.zip` holding the PDF and all the MP3s.
   the next song. **Last** is the reverse: back a page, then to the previous song's last page.
   Swiping works too: left past the last page, right on the first page to go back one.
   Next follows book order (warm-up songs first, then on to where "Keep going" would go), and
-  The house button always returns straight to Home.
+  the house button always returns straight to Home.
+- **Daily practice goal:** set in Dad tools (off by default, 5-minute steps). A ring in the bottom
+  corner (Home and song pages) fills as she practises and turns gold with **Goal met!** once she
+  reaches it, with a banner at that moment. Time counts while a song's page is open and the app
+  is on screen, not in Dad mode, and pauses after 5 minutes with no tap and no backing track
+  playing. Each day's minutes are kept in IndexedDB (`practice` store, keyed by the tablet's local
+  date); Dad tools shows the last 14 days, the number of days the goal was met and the current
+  streak. Practice days are in the progress backup; "Reset progress" keeps them.
 - **Dad mode:** long-press the book title (Home) or the item title (item screen) and enter the
   4-digit PIN (set on first use). Star/unstar items, and in **Dad tools**: load a book, calibrate
-  pages, set warm-up songs, export/import progress, remove a book's files, reset progress. Dad
+  pages, set warm-up songs, set the daily practice goal, export/import progress, remove a book's files, reset progress. Dad
   mode ends after 5 minutes without a tap, or when the app goes to the background.
 
 ## Adding a book
