@@ -38,7 +38,9 @@ Source: GitHub Actions*). Any static host works; for a sub-path set `BASE_PATH`,
 `BASE_PATH=/pianotracker/ npm run build`.
 
 On the Galaxy Tab: open the URL in Chrome → menu → **Add to home screen** (Install). Then, in
-Dad mode, load each book once; after that everything works offline.
+Dad mode, load each book once; after that everything works offline. If the tablet's file
+picker allows only one file at a time, pick them one by one (each pick adds to the list), or
+pick a single `.zip` holding the PDF and all the MP3s.
 
 ## Using it
 

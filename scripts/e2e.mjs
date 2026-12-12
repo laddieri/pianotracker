@@ -1,7 +1,8 @@
 // End-to-end smoke test of the v1 acceptance checklist, using DUMMY fixtures
 // (npm run fixtures). Builds must exist (npm run build). Usage: npm run e2e
 import { spawn } from "node:child_process";
-import { readdirSync, readFileSync, mkdirSync } from "node:fs";
+import { readdirSync, readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { zipSync } from "fflate";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import assert from "node:assert/strict";
@@ -73,7 +74,23 @@ try {
     step(`load ${id}`);
     await page.getByRole("button", { name: "Dad tools" }).click().catch(() => page.goto(URL + "#/dad"));
     await page.goto(URL + `#/dad/load/${id}`);
-    await page.locator('input[type="file"]').setInputFiles(files(id));
+    const input = page.locator('input[type="file"]');
+    if (id === "primer-d") {
+      // One .zip holding everything (inside a folder, with macOS junk), as Dad might make on a computer.
+      const entries = { "__MACOSX/Primer D/._Brother John.mp3": new Uint8Array([0]) };
+      for (const f of files(id)) entries[`Primer D/${f.split("/").pop()}`] = [readFileSync(f), { level: 0 }];
+      const zipPath = join(shots, "primer-d.zip");
+      writeFileSync(zipPath, zipSync(entries));
+      await input.setInputFiles(zipPath);
+    } else {
+      // A picker that allows one file at a time: every pick adds to the list.
+      const all = files(id).sort((a, b) => Number(b.endsWith(".pdf")) - Number(a.endsWith(".pdf")));
+      await input.setInputFiles(all[0]);
+      await page.getByText("0 of 20 tracks matched.").waitFor();
+      await page.getByText("Still missing (20)").waitFor();
+      for (const f of all.slice(1)) await input.setInputFiles(f);
+      await page.getByText(`${all.length} files picked so far.`).waitFor();
+    }
     await page.getByText(expected).waitFor();
     if (id === "primer-c") await page.getByText(/Ignored \(not songs\)/).waitFor();
     await page.getByRole("button", { name: "Save to this tablet" }).click();
