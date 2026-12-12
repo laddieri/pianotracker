@@ -138,8 +138,8 @@ try {
   assert.equal(await page.locator(".dad-star").count(), 0, "no star buttons outside Dad mode");
   await page.screenshot({ path: join(shots, "home.png") });
 
-  step("book tabs: browse all of Primer C; Next follows how the song was opened");
-  await page.getByRole("tab", { name: "Primer C" }).click();
+  step("book menu: browse all of Primer C; Next follows how the song was opened");
+  await page.getByRole("combobox", { name: "Book" }).selectOption({ label: "Primer C" });
   await page.locator(".book-title", { hasText: "Primer C" }).waitFor();
   assert.equal(await page.locator(".unit.warmup").count(), 0, "no warm-up section on the review tab");
   assert.equal(await page.locator(".keep-going").count(), 0, "no Keep going on the review tab");
@@ -149,8 +149,8 @@ try {
   await page.locator(".next-btn").click(); // book order
   await page.locator(".tb-title h1", { hasText: "Monika Meerkat" }).waitFor();
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await page.locator(".book-title", { hasText: "Primer C" }).waitFor(); // back to the same tab
-  await page.getByRole("tab", { name: "Primer D" }).click();
+  await page.locator(".book-title", { hasText: "Primer C" }).waitFor(); // back to the same book
+  await page.getByRole("combobox", { name: "Book" }).selectOption("primer-d");
   await page.locator(".unit.warmup").getByRole("button", { name: /Zachary Zebra/ }).click();
   await page.getByText("Warm-up · Unit 2").waitFor();
   await page.locator(".next-btn").click(); // warm-up order: Melanie, Helen, Zachary, Rainbows
