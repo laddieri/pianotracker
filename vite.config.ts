@@ -37,6 +37,12 @@ export default defineConfig({
         globIgnores: ["**/*-{cyrillic,cyrillic-ext,greek,greek-ext,hebrew,vietnamese,math,symbols}-*.woff2"],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: "index.html",
+        // We register the worker ourselves (injectRegister: false), so the plugin doesn't
+        // turn these on for us. Without them a new deploy installs but sits "waiting"
+        // behind the old version on every device that already has the app.
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
       },
     }),
   ],
