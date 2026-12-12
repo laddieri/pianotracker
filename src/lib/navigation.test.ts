@@ -8,20 +8,20 @@ const D = primerD as BookMap;
 const warm = ["primer-c.u1.melanie-mouse", "primer-c.u3.rainbows"];
 
 describe("neighbours", () => {
-  it("follows book order, including bonus pages and across units", () => {
+  it("follows book order, across units", () => {
     expect(neighbours("primer-d.u1.far-far-away", [], D, {})).toMatchObject({
-      prev: { id: "primer-d.u1.finger" },
+      prev: undefined,
       next: { id: "primer-d.u1.brother-john" },
     });
-    expect(neighbours("primer-d.u1.compose", [], D, {}).next?.id).toBe("primer-d.u2.scale");
-    expect(neighbours("primer-d.u1.scale", [], D, {}).prev).toBeUndefined();
-    expect(neighbours("primer-d.u10.compose", [], D, {}).next).toBeUndefined();
+    expect(neighbours("primer-d.u1.brother-john", [], D, {}).next?.id).toBe("primer-d.u2.andy-armadillo");
+    expect(neighbours("primer-d.u2.andy-armadillo", [], D, {}).prev?.id).toBe("primer-d.u1.brother-john");
+    expect(neighbours("primer-d.u10.the-blue-danube-waltz", [], D, {}).next).toBeUndefined();
   });
 
   it("walks the warm-up list, then continues where Keep going would", () => {
     expect(neighbours(warm[0], warm, D, {})).toMatchObject({ prev: undefined, next: { id: warm[1] } });
-    const p = { "primer-d.u1.scale": applyStar("primer-d.u1.scale", true)! };
-    expect(neighbours(warm[1], warm, D, p)).toMatchObject({ prev: { id: warm[0] }, next: { id: "primer-d.u1.finger" } });
+    const p = { "primer-d.u1.far-far-away": applyStar("primer-d.u1.far-far-away", true)! };
+    expect(neighbours(warm[1], warm, D, p)).toMatchObject({ prev: { id: warm[0] }, next: { id: "primer-d.u1.brother-john" } });
   });
 
   it("review-book items not in the warm-up list use their own book order", () => {

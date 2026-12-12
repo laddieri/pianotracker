@@ -33,16 +33,22 @@ describe("progress rules", () => {
     expect(applyLearning("x", false, s)).toBeNull();
   });
 
-  it("unit completes when its 4 core items are starred; bonus items don't matter", () => {
-    const core = u1.items.filter((i) => i.core).map((i) => i.id);
-    expect(core).toHaveLength(4);
-    expect(isUnitComplete(u1, starAll(core.slice(0, 3)))).toBe(false);
-    expect(isUnitComplete(u1, starAll(core))).toBe(true);
+  it("every unit is its two songs, and completes when both are starred (teaching plan)", () => {
+    expect(D.units.every((u) => u.items.length === 2 && u.items.every((i) => i.type === "piece" && i.core && i.track))).toBe(true);
+    const songs = u1.items.map((i) => i.id);
+    expect(isUnitComplete(u1, starAll(songs.slice(0, 1)))).toBe(false);
+    expect(isUnitComplete(u1, starAll(songs))).toBe(true);
   });
 
-  it("nextItem skips starred and bonus items", () => {
-    const p = starAll(["primer-d.u1.scale", "primer-d.u1.finger"]);
-    expect(nextItem(D, p)?.id).toBe("primer-d.u1.far-far-away");
+  it("bonus (non-core) items don't hold a unit back", () => {
+    const bonus = { id: "x.bonus", type: "compose" as const, title: "Bonus", page: 1, pageEnd: 1, core: false };
+    const unit = { ...u1, items: [...u1.items, bonus] };
+    expect(isUnitComplete(unit, starAll(u1.items.map((i) => i.id)))).toBe(true);
+  });
+
+  it("nextItem skips starred items", () => {
+    const p = starAll(["primer-d.u1.far-far-away"]);
+    expect(nextItem(D, p)?.id).toBe("primer-d.u1.brother-john");
     const all = starAll(D.units.flatMap((u) => u.items.filter((i) => i.core).map((i) => i.id)));
     expect(nextItem(D, all)).toBeUndefined();
     expect(isBookComplete(D, all)).toBe(true);
@@ -75,8 +81,8 @@ describe("merge (conflict rule)", () => {
     expect(mergeRecord(star, unstar)?.starred).toBe(false);
   });
   it("export/import round-trips", () => {
-    const p = starAll(["primer-d.u1.scale"]);
-    p["primer-d.u1.finger"] = applyLearning("primer-d.u1.finger", true)!;
+    const p = starAll(["primer-d.u1.far-far-away"]);
+    p["primer-d.u1.brother-john"] = applyLearning("primer-d.u1.brother-john", true)!;
     const json = JSON.parse(JSON.stringify(Object.values(p)));
     expect(mergeProgress({}, json)).toEqual(p);
   });

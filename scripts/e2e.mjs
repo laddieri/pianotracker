@@ -179,10 +179,11 @@ try {
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.locator(".unit.warmup").waitFor();
 
-  step("keep going → Scale Challenge; tick and untick learning");
-  await page.locator(".keep-going").click();
-  await page.locator(".tb-title h1", { hasText: "Scale Challenge" }).waitFor();
-  assert.equal(await page.locator(".trackbar").count(), 0, "no track bar on scale");
+  step("Primer D is songs only; keep going → Far, Far Away; tick and untick learning");
+  const d1 = await page.locator(".unit:not(.warmup)").first().locator(".item-title").allInnerTexts();
+  assert.deepEqual(d1, ["Far, Far Away", "Brother John"], "a unit is its two songs");
+  await page.locator(".keep-going", { hasText: "Far, Far Away" }).click();
+  await page.locator(".tb-title h1", { hasText: "Far, Far Away" }).waitFor();
   await page.getByRole("button", { name: /I'm learning it/ }).click();
   assert.equal(await page.getByRole("button", { name: /I'm learning it/ }).getAttribute("aria-pressed"), "true");
   await page.getByRole("button", { name: /I'm learning it/ }).click();
@@ -260,15 +261,21 @@ try {
   await page.locator(".next-btn").click();
   await page.getByText("p. 13 of 12–13").waitFor();
   await page.locator(".next-btn").click();
-  await page.locator(".tb-title h1", { hasText: "Rote piece" }).waitFor();
+  await page.locator(".tb-title h1", { hasText: "Andy Armadillo" }).waitFor(); // on into Unit 2
+  await page.getByText("p. 18 of 18–19").waitFor();
   await page.locator(".pdf-page canvas").first().waitFor();
-  await swipe(650, 150); // single page: swipe left → next item
-  await page.locator(".tb-title h1", { hasText: "Compose it!" }).waitFor();
+  await swipe(650, 150); // first page: swipe left turns the page
+  await page.getByText("p. 19 of 18–19").waitFor();
+  await swipe(650, 150); // last page: swipe left → next song
+  await page.locator(".tb-title h1", { hasText: "Twinkle, Twinkle Little Star" }).waitFor();
   await page.locator(".pdf-page canvas").first().waitFor();
-  await swipe(150, 650); // swipe right → previous item
-  await page.locator(".tb-title h1", { hasText: "Rote piece" }).waitFor();
+  await swipe(150, 650); // first page: swipe right → previous song, opened on its last page
+  await page.locator(".tb-title h1", { hasText: "Andy Armadillo" }).waitFor();
+  await page.getByText("p. 19 of 18–19").waitFor();
   await page.locator(".pdf-page canvas").first().waitFor();
-  await swipe(150, 650); // back into a two-page song: it opens on its last page
+  await swipe(150, 650); // back a page
+  await page.getByText("p. 18 of 18–19").waitFor();
+  await swipe(150, 650); // back into Unit 1's last song, on its last page
   await page.locator(".tb-title h1", { hasText: "Brother John" }).waitFor();
   await page.locator(".pdf-page canvas").first().waitFor();
   await page.getByText("p. 13 of 12–13").waitFor();
@@ -291,17 +298,17 @@ try {
   await page.getByText("p. 13 of 12–13").waitFor();
   assert.equal(await page.locator(".tb-title h1").innerText(), "Brother John");
   await swipe(650, 150); // now on its last page: swipe goes on to the next item
-  await page.locator(".tb-title h1", { hasText: "Rote piece" }).waitFor();
+  await page.locator(".tb-title h1", { hasText: "Andy Armadillo" }).waitFor();
   await page.screenshot({ path: join(shots, "item-next.png") });
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.locator(".keep-going").waitFor();
 
-  step("Dad stars unit 1 core items → Done badge");
+  step("Dad stars Unit 1's two songs → Done badge");
   await page.goto(URL);
   await longPress(page.locator(".book-title"));
   await pin("1234");
   await page.getByText("Dad mode").waitFor();
-  for (const t of ["Scale Challenge", "Finger Challenge", "Far, Far Away", "Brother John"]) {
+  for (const t of ["Far, Far Away", "Brother John"]) {
     await page.locator(".unit", { hasText: "Unit 1" }).first().getByRole("button", { name: `Star ${t}` }).click();
   }
   await page.getByText("Done! Color in your map stop").waitFor();
@@ -309,7 +316,7 @@ try {
 
   step("starred item is read-only for her");
   await page.getByRole("button", { name: "Done", exact: true }).click();
-  await page.goto(URL + "#/item/primer-d.u1.scale");
+  await page.goto(URL + "#/item/primer-d.u1.brother-john");
   await page.getByText("You earned your star!").waitFor();
   assert.equal(await page.getByRole("button", { name: /I'm learning it/ }).count(), 0);
 
@@ -327,7 +334,7 @@ try {
   const backupPath = join(shots, "backup.json");
   await dl.saveAs(backupPath);
   const backup = JSON.parse(readFileSync(backupPath, "utf8"));
-  assert.ok(backup.records.length >= 4);
+  assert.ok(backup.records.length >= 2);
   await page.getByRole("button", { name: "Reset progress…" }).click();
   const [dl2] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Back up & reset" }).click()]);
   await dl2.cancel();
@@ -371,7 +378,9 @@ try {
   await page.mouse.click(lvs.x + lvs.width / 2, lvs.y + lvs.height * 0.75);
   const lv = await page.getByRole("slider", { name: "Volume" }).getAttribute("aria-valuenow");
   assert.ok(Number(lv) > 10 && Number(lv) < 40, `tapping low on the slider turns it down, got ${lv}`);
-  for (const name of [/^Last/, /^Next/]) {
+  // Far, Far Away is the book's first song: on its first page there's nothing to go back to.
+  assert.equal(await page.getByRole("button", { name: /^Last/ }).count(), 0, "no Last on the book's first page");
+  for (const name of [/^Next/]) {
     const b = await page.getByRole("button", { name }).boundingBox();
     assert.ok(b && b.x >= sideBox.x && b.y + b.height <= 800, `${name} in the sidebar`);
   }
