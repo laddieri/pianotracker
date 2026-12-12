@@ -20,6 +20,10 @@ interface Settings {
   pageTurns: PageTurns;
   /** Where her fingers start for each song (Dad enters them). */
   handPositions: HandPositions;
+  /** The metronome's tempo, beats a minute. One setting for every song. */
+  metronomeBpm: number;
+  /** The metronome's own volume, 0–1 (the volume slider sets it while the metronome ticks). */
+  metronomeVolume: number;
 }
 
 interface AppState {
@@ -34,6 +38,8 @@ interface AppState {
   setCurrentBook(id: string): Promise<void>;
   setAutoFullscreen(on: boolean): Promise<void>;
   setVolume(v: number): void;
+  setMetronomeBpm(bpm: number): void;
+  setMetronomeVolume(v: number): void;
   setTrimMargins(on: boolean): Promise<void>;
   /** Set (or with null, clear) a song's page turns. */
   setPageTurns(itemId: string, turns: number[] | null): Promise<void>;
@@ -61,8 +67,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
     trimMargins: true,
     pageTurns: {},
     handPositions: {},
+    metronomeBpm: 80,
+    metronomeVolume: 0.8,
   });
   const volumeSave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const bpmSave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const metroVolSave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const progressRef = useRef(progress);
   progressRef.current = progress;
   const turnsRef = useRef<PageTurns>({});
@@ -87,7 +97,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const [recs, main, warm, fs, vol, trim, turns, hands] = await Promise.all([
+      const [recs, main, warm, fs, vol, trim, turns, hands, bpm, mvol] = await Promise.all([
         store.getAllProgress(),
         store.getSetting<string>("mainBookId"),
         store.getSetting<string[]>("warmupItemIds"),
@@ -96,9 +106,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         store.getSetting<boolean>("trimMargins"),
         store.getSetting<unknown>("pageTurns"),
         store.getSetting<unknown>("handPositions"),
+        store.getSetting<number>("metronomeBpm"),
+        store.getSetting<number>("metronomeVolume"),
       ]);
       setProgress(Object.fromEntries(recs.map((r) => [r.itemId, r])));
-      setSettings((s) => ({ currentBookId: main ?? s.currentBookId, warmupItemIds: warm ?? [], autoFullscreen: fs ?? true, volume: vol ?? 1, trimMargins: trim ?? true, pageTurns: cleanTurns(turns), handPositions: cleanHands(hands) }));
+      setSettings((s) => ({ currentBookId: main ?? s.currentBookId, warmupItemIds: warm ?? [], autoFullscreen: fs ?? true, volume: vol ?? 1, trimMargins: trim ?? true, pageTurns: cleanTurns(turns), handPositions: cleanHands(hands), metronomeBpm: typeof bpm === "number" && bpm >= 40 && bpm <= 208 ? bpm : 80, metronomeVolume: mvol ?? 0.8 }));
       await reloadBooks();
       setReady(true);
     })();
@@ -154,6 +166,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
         // Dragging fires many changes; save once it settles.
         clearTimeout(volumeSave.current);
         volumeSave.current = setTimeout(() => void store.setSetting("volume", vol), 300);
+      },
+      setMetronomeBpm(bpm) {
+        setSettings((s) => ({ ...s, metronomeBpm: bpm }));
+        // Dragging the weight fires many changes; save once it settles.
+        clearTimeout(bpmSave.current);
+        bpmSave.current = setTimeout(() => void store.setSetting("metronomeBpm", bpm), 300);
+      },
+      setMetronomeVolume(v) {
+        const vol = Math.min(1, Math.max(0, v));
+        setSettings((s) => ({ ...s, metronomeVolume: vol }));
+        clearTimeout(metroVolSave.current);
+        metroVolSave.current = setTimeout(() => void store.setSetting("metronomeVolume", vol), 300);
       },
       async setCurrentBook(id) {
         setSettings((s) => ({ ...s, currentBookId: id }));
