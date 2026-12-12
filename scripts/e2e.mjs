@@ -358,6 +358,72 @@ try {
   await page.evaluate(() => (location.hash = ""));
   await page.locator(".keep-going").waitFor();
 
+  step("hand position: Dad enters it on a big keyboard; she opens it from the controls");
+  const handsLabel = () => page.locator("svg.keyboard").getAttribute("aria-label");
+  await page.goto(URL + "#/item/primer-d.u1.far-far-away");
+  await page.locator(".tb-title h1", { hasText: "Far, Far Away" }).waitFor();
+  await page.getByRole("button", { name: "Play", exact: true }).waitFor();
+  assert.equal(await page.locator(".hands-btn").count(), 0, "no Hands button for her until Dad sets one");
+  await page.goto(URL);
+  await longPress(page.locator(".book-title"));
+  await pin("1234");
+  await page.getByText("Dad mode").waitFor();
+  await page.evaluate(() => (location.hash = "#/item/primer-d.u1.far-far-away"));
+  await page.locator(".tb-title h1", { hasText: "Far, Far Away" }).waitFor();
+  await page.getByRole("button", { name: "Set hand position" }).click();
+  await page.getByRole("dialog", { name: "Hand position" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: /^Same as / }).count(), 0, "first song: nothing to copy");
+  await page.getByRole("button", { name: "D4", exact: true }).click(); // right thumb (the default)
+  await page.getByRole("button", { name: "Finger 2", pressed: true }).waitFor(); // moves on by itself
+  await page.getByRole("button", { name: "E4", exact: true }).click();
+  assert.equal(await handsLabel(), "Right hand: thumb D4, finger 2 E4");
+  await page.getByRole("button", { name: "E4", exact: true }).click(); // tap again: off, and finger 2 is picked
+  assert.equal(await handsLabel(), "Right hand: thumb D4");
+  await page.getByRole("button", { name: "Finger 2", pressed: true }).waitFor();
+  await page.getByRole("button", { name: "Left hand" }).click();
+  await page.getByRole("button", { name: "Finger 1" }).click();
+  await page.getByRole("button", { name: "C♯4", exact: true }).click(); // black keys work too
+  assert.equal(await handsLabel(), "Left hand: thumb C♯4. Right hand: thumb D4");
+  await page.getByRole("button", { name: "Middle C position" }).click();
+  assert.match(await handsLabel(), /^Left hand: thumb C4, finger 2 B3.*Right hand: thumb C4, finger 2 D4/);
+  assert.equal(await page.locator(".keyboard .finger").count(), 10);
+  const whiteKeys = await page.locator(".keyboard .white").count();
+  assert.ok(whiteKeys >= 15, `at least two octaves, got ${whiteKeys} white keys`);
+  await page.screenshot({ path: join(shots, "hands-dad.png") });
+  await page.getByRole("button", { name: "Close" }).click();
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  await page.getByRole("button", { name: "Next page" }).click();
+  await page.getByRole("button", { name: "Next: Brother John" }).click();
+  await page.locator(".tb-title h1", { hasText: "Brother John" }).waitFor();
+  await page.getByRole("button", { name: "Set hand position" }).click();
+  await page.getByRole("button", { name: "Same as Far, Far Away" }).click();
+  assert.equal(await page.locator(".keyboard .finger").count(), 10, "copied from the last song");
+  await page.getByRole("button", { name: "Clear" }).click();
+  assert.equal(await page.locator(".keyboard .finger").count(), 0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Set hand position" }).waitFor();
+  await page.waitForFunction(async () => {
+    const db = await new Promise((ok) => (indexedDB.open("pianotracker").onsuccess = (e) => ok(e.target.result)));
+    const hands = await new Promise((ok) => (db.transaction("settings").objectStore("settings").get("handPositions").onsuccess = (e) => ok(e.target.result)));
+    db.close();
+    return hands && hands["primer-d.u1.far-far-away"] && !hands["primer-d.u1.brother-john"];
+  }); // saved on the tablet
+  await page.reload(); // Dad mode ends: Brother John has no position, so no button for her
+  await page.getByRole("button", { name: "Play", exact: true }).waitFor();
+  assert.equal(await page.locator(".hands-btn").count(), 0);
+  await page.evaluate(() => (location.hash = "#/item/primer-d.u1.far-far-away"));
+  await page.locator(".tb-title h1", { hasText: "Far, Far Away" }).waitFor();
+  await page.getByRole("button", { name: "Hand position" }).click();
+  await page.getByRole("dialog", { name: "Hand position" }).getByText("Where your fingers go").waitFor();
+  assert.equal(await page.locator(".hands-edit").count(), 0, "she can look, not change");
+  assert.equal(await page.locator(".keyboard [role=button]").count(), 0);
+  await page.getByText("Middle C", { exact: true }).waitFor();
+  await page.screenshot({ path: join(shots, "hands-her.png") });
+  await page.mouse.click(5, 5); // tap outside closes it
+  assert.equal(await page.getByRole("dialog").count(), 0);
+  await page.evaluate(() => (location.hash = ""));
+  await page.locator(".keep-going").waitFor();
+
   step("Dad stars Unit 1's two songs → Done badge");
   await page.goto(URL);
   await longPress(page.locator(".book-title"));
@@ -391,6 +457,7 @@ try {
   const backup = JSON.parse(readFileSync(backupPath, "utf8"));
   assert.ok(backup.records.length >= 2);
   assert.equal(backup.settings.pageTurns["primer-d.u2.andy-armadillo"]?.length, 1, "backup holds Dad's page turn");
+  assert.equal(backup.settings.handPositions["primer-d.u1.far-far-away"]?.rh[0], 60, "backup holds the hand position");
   await page.getByRole("button", { name: "Reset progress…" }).click();
   const [dl2] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Back up & reset" }).click()]);
   await dl2.cancel();
@@ -440,6 +507,13 @@ try {
     const b = await page.getByRole("button", { name }).boundingBox();
     assert.ok(b && b.x >= sideBox.x && b.y + b.height <= 800, `${name} in the sidebar`);
   }
+  const hb = await page.getByRole("button", { name: "Hand position" }).boundingBox();
+  assert.ok(hb && hb.x >= sideBox.x && hb.y + hb.height <= 800, "Hands button in the sidebar");
+  await page.getByRole("button", { name: "Hand position" }).click();
+  const kb = await page.locator("svg.keyboard").boundingBox();
+  assert.ok(kb.width >= 900, `keyboard is big in landscape, got ${kb.width}px`);
+  await page.screenshot({ path: join(shots, "hands-landscape.png") });
+  await page.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: /^Speed / }).click();
   await page.screenshot({ path: join(shots, "item-landscape-speed.png") });
   for (const name of ["Play", "Start again", "50", "100", "Faster"]) {

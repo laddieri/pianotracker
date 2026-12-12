@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { useMediaQuery } from "../lib/hooks";
 import { usePractice, useTrackAccess } from "../lib/practiceTimer";
 
@@ -20,6 +20,8 @@ interface Props {
   /** Where the track is (seconds of track time): every frame while playing, and after a seek. */
   onPosition?: (t: number) => void;
   onPlayingChange?: (playing: boolean) => void;
+  /** More buttons for the controls (the Hands button). */
+  extra?: ReactNode;
   ref?: Ref<TrackBarHandle>;
 }
 
@@ -36,7 +38,7 @@ export function fmt(t: number) {
 }
 
 /** Backing-track player: play/pause, restart, scrubber, pitch-preserving speed, and volume. */
-export function TrackBar({ itemId, url, loading, speed, onSpeed, volume, onVolume, onPosition, onPlayingChange, ref }: Props) {
+export function TrackBar({ itemId, url, loading, speed, onSpeed, volume, onVolume, onPosition, onPlayingChange, extra, ref }: Props) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -123,7 +125,12 @@ export function TrackBar({ itemId, url, loading, speed, onSpeed, volume, onVolum
   };
 
   if (!url) {
-    return <div className="trackbar empty">{loading ? "Loading track…" : "No backing track on this tablet yet."}</div>;
+    return (
+      <div className="trackbar empty">
+        <span>{loading ? "Loading track…" : "No backing track on this tablet yet."}</span>
+        {extra}
+      </div>
+    );
   }
 
   return (
@@ -200,6 +207,7 @@ export function TrackBar({ itemId, url, loading, speed, onSpeed, volume, onVolum
           {fmt(dragging ?? time)} / {fmt(dur)}
         </span>
         <SpeedPicker speed={speed} onSpeed={onSpeed} />
+        {extra}
         <VolumeControl volume={volume} onVolume={onVolume} />
       </div>
     </div>
