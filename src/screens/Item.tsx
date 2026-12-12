@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../lib/store";
 import { useDad } from "../lib/dad";
-import { defaultMainBook, findItem, getBook, shortTitle } from "../lib/books";
+import { currentBook, findItem, shortTitle } from "../lib/books";
 import { neighbours } from "../lib/navigation";
 import type { BookItem } from "../types";
 import { trackKey } from "../lib/db";
@@ -53,8 +53,12 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
   const onPage = shownPage ?? (startAtEnd ? item.pageEnd : item.page);
   const pageLabel =
     item.pageEnd > item.page ? `p. ${onPage} of ${item.page}–${item.pageEnd}` : `p. ${item.page}`;
-  const unitLabel = fromWarmup ? `Warm-up · ${unit.title}` : book.role === "review" ? `${shortTitle(book)} · ${unit.title}` : unit.title;
-  const mainBook = getBook(settings.mainBookId) ?? defaultMainBook();
+  const mainBook = currentBook(settings.currentBookId);
+  const unitLabel = fromWarmup
+    ? `Warm-up · ${unit.title}`
+    : book.id !== mainBook?.id
+      ? `${shortTitle(book)} · ${unit.title}`
+      : unit.title;
   // Opened from the Warm-up section: Next walks the warm-up list. Opened from a book: book order.
   const warmupIds = fromWarmup ? settings.warmupItemIds : [];
   const { prev, next } = neighbours(item.id, warmupIds, mainBook, progress);

@@ -69,7 +69,7 @@ async function pin(digits) {
 
 try {
   await page.goto(URL);
-  await page.locator(".book-title", { hasText: "Primer D" }).waitFor();
+  await page.locator(".book-title", { hasText: "Primer C" }).waitFor(); // the current book starts as Primer C
   step("home renders; book not loaded notice");
   await page.getByText("This book isn't on this tablet yet.").waitFor();
 
@@ -123,11 +123,31 @@ try {
     await page.getByText("Page offset +2").first().waitFor();
   }
 
+  step("current book: Primer C by default; Dad switches to Primer D");
+  await page.getByRole("button", { name: "Home" }).click();
+  await page.locator(".book-title", { hasText: "Primer C" }).waitFor();
+  await page.locator(".subtitle", { hasText: "My Book" }).waitFor();
+  await page.locator(".keep-going", { hasText: "Melanie Mouse" }).waitFor(); // first song of Primer C
+  assert.equal(await page.getByRole("combobox", { name: "Book" }).inputValue(), "primer-c");
+  await page.getByRole("button", { name: "Dad tools" }).click();
+  assert.equal(await page.getByRole("combobox", { name: "Current book" }).inputValue(), "primer-c");
+  await page.getByRole("combobox", { name: "Current book" }).selectOption("primer-d");
+  await page.locator(".book-row", { hasText: "Primer D" }).getByText("Current book").waitFor();
+  await page.screenshot({ path: join(shots, "dad-current-book.png") });
+
   step("set warm-up songs");
   await page.getByRole("button", { name: "Set warm-up songs" }).click();
   for (const t of ["Melanie Mouse", "Helen Hippo", "Zachary Zebra", "Rainbows"]) await page.getByText(t, { exact: true }).click();
   await page.getByRole("button", { name: "Save warm-up" }).click();
   await page.getByText("Melanie Mouse · Helen Hippo · Zachary Zebra · Rainbows").waitFor();
+  // With Primer C current, its own songs needn't show again as warm-ups.
+  await page.getByRole("combobox", { name: "Current book" }).selectOption("primer-c");
+  await page.getByText("Hidden on Home while Primer C is the current book").waitFor();
+  await page.getByRole("button", { name: "Home" }).click();
+  await page.locator(".book-title", { hasText: "Primer C" }).waitFor();
+  assert.equal(await page.locator(".unit.warmup").count(), 0, "no warm-up section for the book they come from");
+  await page.getByRole("button", { name: "Dad tools" }).click();
+  await page.getByRole("combobox", { name: "Current book" }).selectOption("primer-d");
   await page.getByRole("button", { name: "Exit Dad mode" }).click();
 
   step("home: warm-up above Unit 1");

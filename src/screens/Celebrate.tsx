@@ -1,12 +1,12 @@
 import { useApp } from "../lib/store";
-import { defaultMainBook, getBook } from "../lib/books";
+import { currentBook } from "../lib/books";
 import { isBookComplete } from "../lib/progress";
 import { go } from "../lib/router";
 import { PageViewer } from "../components/PageViewer";
 
 export function Celebrate() {
   const { settings, progress, bookStates } = useApp();
-  const book = getBook(settings.mainBookId) ?? defaultMainBook();
+  const book = currentBook(settings.currentBookId);
   if (!book) return null;
   const done = isBookComplete(book, progress);
   return (

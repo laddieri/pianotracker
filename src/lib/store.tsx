@@ -2,10 +2,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { BookLocalState, ProgressMap, ProgressRecord } from "../types";
 import * as store from "./db";
 import { applyLearning, applySpeed, applyStar } from "./progress";
-import { defaultMainBook } from "./books";
+import { defaultCurrentBook } from "./books";
 
 interface Settings {
-  mainBookId: string;
+  /** The book she's working through (Dad tools). Stored under the old key "mainBookId". */
+  currentBookId: string;
   warmupItemIds: string[];
   /** Go full screen (hiding Chrome's toolbar and Android's bars) on the first tap. */
   autoFullscreen: boolean;
@@ -24,7 +25,7 @@ interface AppState {
   setStar(itemId: string, starred: boolean): Promise<void>;
   setSpeed(itemId: string, speed: number): Promise<void>;
   setWarmup(ids: string[]): Promise<void>;
-  setMainBook(id: string): Promise<void>;
+  setCurrentBook(id: string): Promise<void>;
   setAutoFullscreen(on: boolean): Promise<void>;
   setVolume(v: number): void;
   setTrimMargins(on: boolean): Promise<void>;
@@ -39,7 +40,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState<ProgressMap>({});
   const [bookStates, setBookStates] = useState<Record<string, BookLocalState>>({});
   const [settings, setSettings] = useState<Settings>({
-    mainBookId: defaultMainBook()?.id ?? "",
+    currentBookId: defaultCurrentBook()?.id ?? "",
     warmupItemIds: [],
     autoFullscreen: true,
     volume: 1,
@@ -65,7 +66,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         store.getSetting<boolean>("trimMargins"),
       ]);
       setProgress(Object.fromEntries(recs.map((r) => [r.itemId, r])));
-      setSettings((s) => ({ mainBookId: main ?? s.mainBookId, warmupItemIds: warm ?? [], autoFullscreen: fs ?? true, volume: vol ?? 1, trimMargins: trim ?? true }));
+      setSettings((s) => ({ currentBookId: main ?? s.currentBookId, warmupItemIds: warm ?? [], autoFullscreen: fs ?? true, volume: vol ?? 1, trimMargins: trim ?? true }));
       await reloadBooks();
       setReady(true);
     })();
@@ -106,8 +107,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         clearTimeout(volumeSave.current);
         volumeSave.current = setTimeout(() => void store.setSetting("volume", vol), 300);
       },
-      async setMainBook(id) {
-        setSettings((s) => ({ ...s, mainBookId: id }));
+      async setCurrentBook(id) {
+        setSettings((s) => ({ ...s, currentBookId: id }));
         await store.setSetting("mainBookId", id);
       },
       async replaceProgress(records) {

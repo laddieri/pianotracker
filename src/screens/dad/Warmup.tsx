@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useApp } from "../../lib/store";
-import { reviewBooks } from "../../lib/books";
+import { otherBooks } from "../../lib/books";
 import { go } from "../../lib/router";
 import { DadHeader } from "./DadHeader";
 import { StatusIcon } from "../../components/Icons";
@@ -16,9 +16,10 @@ export function Warmup() {
       <DadHeader title="Warm-up songs" />
       <div className="dad-body">
         <p>
-          Pick about 4 review songs. They show above Unit 1 until all are starred. Chosen: <b>{sel.length}</b>
+          Pick about 4 review songs from the other books. They show above Unit 1 of the current book until all are
+          starred. Chosen: <b>{sel.length}</b>
         </p>
-        {reviewBooks().map((b) => (
+        {otherBooks(app.settings.currentBookId).map((b) => (
           <section className="card" key={b.id}>
             <h2>{b.title}</h2>
             {b.units.map((u) => (

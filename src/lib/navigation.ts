@@ -9,7 +9,7 @@ export interface Neighbours {
 
 /**
  * Previous/next item for the item screen's Next button and swipe.
- * - Main book: plain book order, bonus pages included (no skipping, so it's predictable).
+ * - Current book: plain book order, bonus pages included (no skipping, so it's predictable).
  * - Warm-up song: the warm-up list in Dad's order; after the last one, continue where
  *   "Keep going" would (first unstarred core item of the main book).
  */

@@ -44,8 +44,10 @@ pick a single `.zip` holding the PDF and all the MP3s.
 
 ## Using it
 
-- **The student:** Home → **Keep going**, or tap any item. The **Book** menu at the top switches books: the main
-  book has Keep going and the warm-ups; the review book (Primer C) can be browsed in full. Tick **I'm learning it**. The **Speed**
+- **The student:** Home → **Keep going**, or tap any item. The **Book** menu at the top switches books: the current
+  book (Dad tools → Books, Primer C to start) has Keep going, the unit "Done!" badges and the
+  warm-ups; the other books can be browsed in full. Warm-up songs are picked from the other books,
+  and the Warm-up section is hidden when its songs come from the current book. Tick **I'm learning it**. The **Speed**
   button opens a small picker (50–100, ± for 5% steps) that slows the backing track without changing
   pitch; each song remembers its speed. Volume is one setting for every song: a tall slider in the
   landscape sidebar, or the speaker button in portrait. The screen stays awake on the item screen.
@@ -67,19 +69,20 @@ pick a single `.zip` holding the PDF and all the MP3s.
   While a goal is set, the backing tracks stay locked each day until she has practised half of
   it (Play shows a padlock and the line under the player says how long is left; the ring has a
   mark at the halfway point). Never locked in Dad mode; Dad tools has a switch to turn it off.
-  While locked, each song with a track in the lowest unit of the main book that still has stars
+  While locked, each song with a track in the lowest unit of the current book that still has stars
   missing gets **one listen a day**: the first Play uses it; pause and resume are fine, but Start
   again and the scrubber are off, and it ends when the track finishes or she leaves the song. The
   songs she's used it on are saved with the day (`listened` on the practice record).
 - **Dad mode:** long-press the book title (Home) or the item title (item screen) and enter the
-  4-digit PIN (set on first use). Star/unstar items, and in **Dad tools**: load a book, calibrate
+  4-digit PIN (set on first use). Star/unstar items, and in **Dad tools**: choose the current book, load a book, calibrate
   pages, set warm-up songs, set the daily practice goal, export/import progress, remove a book's files, reset progress. Dad
   mode ends after 5 minutes without a tap, or when the app goes to the background.
 
 ## Adding a book
 
 Add `books/<id>.json` following the schema in `SPEC.md` §4 (item IDs are permanent — never
-rename them), rebuild, then load its files and calibrate in Dad mode.
+rename them), rebuild, then load its files and calibrate in Dad mode. The `role` field in the
+SPEC's schema is no longer used: which book is current is a Dad tools setting.
 
 ## Implementation notes
 

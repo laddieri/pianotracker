@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useApp } from "../lib/store";
 import { useDad } from "../lib/dad";
-import { BOOKS, defaultMainBook, findItem, getBook, shortTitle } from "../lib/books";
+import { currentBook, findItem, getBook, otherBooks, shortTitle } from "../lib/books";
 import { isBookComplete, isUnitComplete, nextItem, statusOf } from "../lib/progress";
 import { go, replace } from "../lib/router";
 import { useLongPress } from "../lib/hooks";
@@ -41,7 +41,7 @@ function ItemRow({ item, warmup = false }: { item: BookItem; warmup?: boolean })
 export function Home({ bookId }: { bookId?: string }) {
   const { progress, settings, bookStates } = useApp();
   const dad = useDad();
-  const main = getBook(settings.mainBookId) ?? defaultMainBook();
+  const main = currentBook(settings.currentBookId);
   const book = (bookId && getBook(bookId)) || main;
   const longPress = useLongPress(() => !dad.active && dad.openPrompt());
 
@@ -52,12 +52,14 @@ export function Home({ bookId }: { bookId?: string }) {
   if (!book || !main) return <div className="page-msg">No books found.</div>;
 
   const isMain = book.id === main.id;
-  const tabs = [main, ...BOOKS.filter((b) => b.id !== main.id)];
+  const tabs = [main, ...otherBooks(main.id)];
   const loaded = !!bookStates[book.id]?.pdfName;
   const next = isMain ? nextItem(book, progress) : undefined;
   const done = isMain && isBookComplete(book, progress);
   const warmup = isMain ? settings.warmupItemIds.map((id) => findItem(id)).filter((r) => !!r) : [];
-  const showWarmup = warmup.length > 0 && !warmup.every((r) => progress[r.item.id]?.starred);
+  // Not needed when the warm-up songs come from the book she's working through: they're in its units.
+  const showWarmup =
+    warmup.length > 0 && warmup.some((r) => r.book.id !== main.id) && !warmup.every((r) => progress[r.item.id]?.starred);
 
   return (
     <div className="home">
@@ -91,7 +93,7 @@ export function Home({ bookId }: { bookId?: string }) {
         <h1 {...longPress} className="book-title" title="">
           {shortTitle(book)}
         </h1>
-        <p className="subtitle">{isMain ? "My Book" : "Review book"}</p>
+        <p className="subtitle">{isMain ? "My Book" : "Another book"}</p>
         {dad.active && (
           <div className="dad-bar">
             <span>Dad mode</span>
