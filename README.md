@@ -75,6 +75,13 @@ pick a single `.zip` holding the PDF and all the MP3s.
   She only sees the button on songs Dad has set. Positions are kept on the tablet
   (`handPositions` setting, keyed by item ID; see `src/lib/hands.ts`) and are in the progress
   backup, never in `books/*.json`.
+- **Metronome:** a little pendulum metronome in the controls. Tap it to start or stop a steady
+  tick; the pendulum swings in time, reaching the end of its swing on each tick. Drag up or down
+  on it to slide the weight: up the rod is slower, down by the pivot faster, snapping to the
+  classic markings from 40 to 208 (arrow keys step one marking). The metronome and the backing
+  track take turns: Play stops the metronome, and starting the metronome pauses the music.
+  While it ticks, the volume slider (shown in orange) sets the metronome's own volume. Tempo and
+  volume are one setting each for every song (`src/lib/metronome.ts`).
 - **Bigger music:** the white margins around each page are trimmed away (on by default; Dad
   tools → Other to switch off). The printed area is found from a small render of each page
   (`src/lib/trim.ts`), and all pages of a song share one trim box so they show at the same size.

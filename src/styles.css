@@ -684,7 +684,7 @@ button:disabled { opacity: 0.45; cursor: default; }
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) 44px;
     grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
-    grid-template-areas: "play restart vol" "time time vol" "scrub scrub vol" "speed speed vol" "hands hands vol" ". . vol";
+    grid-template-areas: "play restart vol" "time time vol" "scrub scrub vol" "speed speed vol" "hands hands vol" "metro metro vol";
     gap: 6px 10px;
     align-items: center;
   }
@@ -698,6 +698,11 @@ button:disabled { opacity: 0.45; cursor: default; }
   .item-screen .speed-pop .chip, .item-screen .speed-pop .step { width: 48px; height: 48px; font-size: 1.05rem; }
   .item-screen .transport .hands-btn { grid-area: hands; width: 100%; justify-content: center; min-height: 48px; }
   .item-screen .vol.inline { grid-area: vol; align-self: stretch; }
+  .item-screen .transport .metro-wrap { grid-area: metro; align-self: start; justify-self: center; margin-top: 6px; }
+  .item-screen .metro { padding: 6px 14px 4px; }
+  .item-screen .metro svg { height: 92px; }
+  .item-screen .metro-bpm { font-size: 0.95rem; }
+  .item-screen .metro-bubble { bottom: auto; top: calc(100% + 8px); }
   .item-screen .vol.inline .vslider { flex: 1; height: auto; min-height: 150px; max-height: 380px; }
   .item-screen .star-rule { text-align: left; }
   .item-screen .her-row { flex-direction: column; align-items: stretch; }
@@ -794,3 +799,55 @@ button:disabled { opacity: 0.45; cursor: default; }
 .hands-edit .seg.fingers button { padding: 0; font-size: 1.15rem; }
 .hands-tip { flex: 1 1 100%; margin: 0; font-size: 0.9rem; }
 .hands-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* ---------- metronome: a little pendulum one in the controls ---------- */
+.metro-wrap { position: relative; flex: none; }
+.metro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 3px 6px 2px;
+  border-radius: 14px;
+  border: 2px solid var(--line);
+  background: #fff;
+  color: var(--navy);
+  touch-action: none; /* a drag moves the weight, not the page */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.metro.running { border-color: var(--orange); background: var(--orange-soft); }
+.metro svg { display: block; height: 46px; width: auto; overflow: visible; }
+.metro-body { stroke: #7c2d12; stroke-width: 1.2; stroke-linejoin: round; }
+.metro-face { fill: #fef3c7; }
+.metro-scale { stroke: #d6a35c; stroke-width: 0.9; }
+.metro-base { fill: #7c2d12; }
+.metro-rod line { stroke: #334155; stroke-width: 1.8; stroke-linecap: round; }
+.metro-weight { fill: #e2e8f0; stroke: #334155; stroke-width: 1.2; }
+.metro-pivot { fill: #334155; }
+.metro-bpm { font-size: 0.75rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.metro.running .metro-bpm { color: var(--orange); }
+.metro-bubble {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 6px 14px;
+  border-radius: 14px;
+  background: var(--navy);
+  color: #fff;
+  font-family: var(--heading);
+  font-size: 1.5rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.25);
+}
+.metro-bubble small { font-family: var(--body); font-size: 0.85rem; opacity: 0.85; }
+/* While the metronome ticks the volume slider is its volume: shown in its orange. */
+.metro-vol .vs-fill { background: var(--orange); }
+.metro-vol .vs-thumb { border-color: var(--orange); }
+.metro-vol .speaker { stroke: var(--orange); }
+.metro-vol .speaker .cone { fill: var(--orange); }
+.metro-vol .vol-btn { border-color: var(--orange); }

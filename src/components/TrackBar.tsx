@@ -20,14 +20,17 @@ interface Props {
   /** Where the track is (seconds of track time): every frame while playing, and after a seek. */
   onPosition?: (t: number) => void;
   onPlayingChange?: (playing: boolean) => void;
-  /** More buttons for the controls (the Hands button). */
+  /** More buttons for the controls (Hands, the metronome). */
   extra?: ReactNode;
+  /** While the metronome ticks, the volume slider sets its volume instead of the track's. */
+  metronomeVolume?: { value: number; onChange: (v: number) => void } | null;
   ref?: Ref<TrackBarHandle>;
 }
 
 export interface TrackBarHandle {
   /** The track's position right now, in seconds of track time. */
   currentTime(): number;
+  pause(): void;
 }
 
 export function fmt(t: number) {
@@ -38,7 +41,7 @@ export function fmt(t: number) {
 }
 
 /** Backing-track player: play/pause, restart, scrubber, pitch-preserving speed, and volume. */
-export function TrackBar({ itemId, url, loading, speed, onSpeed, volume, onVolume, onPosition, onPlayingChange, extra, ref }: Props) {
+export function TrackBar({ itemId, url, loading, speed, onSpeed, volume, onVolume, onPosition, onPlayingChange, extra, metronomeVolume, ref }: Props) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -57,7 +60,10 @@ export function TrackBar({ itemId, url, loading, speed, onSpeed, volume, onVolum
   // Leaving the song ends its one listen.
   useEffect(() => () => endListen(itemId), [itemId, endListen]);
 
-  useImperativeHandle(ref, () => ({ currentTime: () => audio.current?.currentTime ?? 0 }));
+  useImperativeHandle(ref, () => ({
+    currentTime: () => audio.current?.currentTime ?? 0,
+    pause: () => audio.current?.pause(),
+  }));
   const position = useRef(onPosition);
   position.current = onPosition;
   const report = () => audio.current && position.current?.(audio.current.currentTime);
@@ -208,7 +214,11 @@ export function TrackBar({ itemId, url, loading, speed, onSpeed, volume, onVolum
         </span>
         <SpeedPicker speed={speed} onSpeed={onSpeed} />
         {extra}
-        <VolumeControl volume={volume} onVolume={onVolume} />
+        {metronomeVolume ? (
+          <VolumeControl volume={metronomeVolume.value} onVolume={metronomeVolume.onChange} metronome />
+        ) : (
+          <VolumeControl volume={volume} onVolume={onVolume} />
+        )}
       </div>
     </div>
   );
@@ -276,7 +286,8 @@ function SpeedPicker({ speed, onSpeed }: { speed: number; onSpeed: (s: number) =
  * Landscape: a tall slider in the sidebar. Portrait (no room in the bottom bar): a speaker
  * button that pops the same slider up above it.
  */
-function VolumeControl({ volume, onVolume }: { volume: number; onVolume: (v: number) => void }) {
+function VolumeControl({ volume, onVolume, metronome = false }: { volume: number; onVolume: (v: number) => void; metronome?: boolean }) {
+  const label = metronome ? "Metronome volume" : "Volume";
   const landscape = useMediaQuery("(orientation: landscape)");
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -293,20 +304,20 @@ function VolumeControl({ volume, onVolume }: { volume: number; onVolume: (v: num
 
   if (landscape) {
     return (
-      <div className="vol inline">
-        <VSlider value={volume} onChange={onVolume} />
+      <div className={metronome ? "vol inline metro-vol" : "vol inline"}>
+        <VSlider value={volume} onChange={onVolume} label={label} />
         <SpeakerIcon volume={volume} />
       </div>
     );
   }
   return (
-    <div className="vol-wrap" ref={wrap}>
-      <button className="vol-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Volume ${pct}%`}>
+    <div className={metronome ? "vol-wrap metro-vol" : "vol-wrap"} ref={wrap}>
+      <button className="vol-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`${label} ${pct}%`}>
         <SpeakerIcon volume={volume} />
       </button>
       {open && (
         <div className="vol-pop">
-          <VSlider value={volume} onChange={onVolume} />
+          <VSlider value={volume} onChange={onVolume} label={label} />
         </div>
       )}
     </div>
@@ -314,7 +325,7 @@ function VolumeControl({ volume, onVolume }: { volume: number; onVolume: (v: num
 }
 
 /** A big vertical slider (bottom = quiet, top = loud). Built by hand so it looks the same everywhere. */
-function VSlider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+function VSlider({ value, onChange, label = "Volume" }: { value: number; onChange: (v: number) => void; label?: string }) {
   const track = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
   const fromY = (y: number) => {
@@ -327,7 +338,7 @@ function VSlider({ value, onChange }: { value: number; onChange: (v: number) => 
       className="vslider"
       role="slider"
       tabIndex={0}
-      aria-label="Volume"
+      aria-label={label}
       aria-orientation="vertical"
       aria-valuemin={0}
       aria-valuemax={100}

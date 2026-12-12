@@ -13,6 +13,7 @@ import { TrackBar, TrackHint, fmt, type TrackBarHandle } from "../components/Tra
 import { StatusIcon } from "../components/Icons";
 import { PracticeRing } from "../components/PracticeRing";
 import { HandsButton } from "../components/Hands";
+import { Metronome } from "../components/Metronome";
 import { usePracticeTime } from "../lib/practiceTimer";
 import { pageForTime, withTurn } from "../lib/turns";
 
@@ -20,7 +21,7 @@ import { pageForTime, withTurn } from "../lib/turns";
 let openAtEndId: string | null = null;
 
 export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fromWarmup?: boolean }) {
-  const { progress, bookStates, settings, setLearning, setStar, setSpeed, setVolume, setPageTurns, setHandPosition } = useApp();
+  const { progress, bookStates, settings, setLearning, setStar, setSpeed, setVolume, setPageTurns, setHandPosition, setMetronomeBpm, setMetronomeVolume } = useApp();
   const [startAtEnd] = useState(() => openAtEndId === itemId);
   useEffect(() => {
     if (openAtEndId === itemId) openAtEndId = null;
@@ -31,6 +32,12 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
   const viewer = useRef<PageViewerHandle>(null);
   const player = useRef<TrackBarHandle>(null);
   const [playing, setPlaying] = useState(false);
+  const [ticking, setTicking] = useState(false);
+  // The metronome and the backing track never sound together: the music stops the metronome,
+  // and starting the metronome pauses the music.
+  useEffect(() => {
+    if (playing) setTicking(false);
+  }, [playing]);
   // The page the track last put on screen, so turns happen only when the music crosses one:
   // between turns she can still swipe by hand without the app pulling the page back.
   const trackPage = useRef<number | null>(null);
@@ -213,7 +220,22 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
               onVolume={setVolume}
               onPosition={followTrack}
               onPlayingChange={setPlaying}
-              extra={handsButton}
+              extra={
+                <>
+                  {handsButton}
+                  <Metronome
+                    bpm={settings.metronomeBpm}
+                    onBpm={setMetronomeBpm}
+                    volume={settings.metronomeVolume}
+                    running={ticking}
+                    onRunning={(on) => {
+                      if (on) player.current?.pause();
+                      setTicking(on);
+                    }}
+                  />
+                </>
+              }
+              metronomeVolume={ticking ? { value: settings.metronomeVolume, onChange: setMetronomeVolume } : null}
               ref={player}
             />
             <TrackHint itemId={item.id}>

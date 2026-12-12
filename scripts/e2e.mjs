@@ -424,6 +424,70 @@ try {
   await page.evaluate(() => (location.hash = ""));
   await page.locator(".keep-going").waitFor();
 
+  step("metronome: tap to tick and swing; music and metronome take turns; drag the weight");
+  await page.goto(URL + "#/item/primer-d.u1.far-far-away");
+  await page.getByRole("button", { name: "Play", exact: true }).waitFor();
+  const metro = page.getByRole("button", { name: /^Metronome, / });
+  const metroOn = async () => (await metro.getAttribute("aria-pressed")) === "true";
+  const bpmNow = async () => Number(/(\d+) beats/.exec(await metro.getAttribute("aria-label"))[1]);
+  const rodAngle = () =>
+    page.locator(".metro-rod").evaluate((g) => Number(/rotate\(([-\d.]+)/.exec(g.getAttribute("transform"))[1]));
+  assert.equal(await bpmNow(), 80, "starts at 80");
+  const trackVolLabel = await page.locator(".vol-btn").getAttribute("aria-label");
+  await metro.click();
+  assert.ok(await metroOn());
+  await page.waitForFunction(() => Number(document.querySelector(".metro svg").dataset.beats) >= 2);
+  const angles = [];
+  for (let i = 0; i < 8; i++) {
+    angles.push(await rodAngle());
+    await page.waitForTimeout(80);
+  }
+  assert.ok(Math.max(...angles) - Math.min(...angles) > 15, `pendulum swings: ${angles.join(", ")}`);
+  await page.screenshot({ path: join(shots, "metronome-on.png") });
+  // While it ticks, the volume control is the metronome's (and leaves the track's alone).
+  await page.getByRole("button", { name: /^Metronome volume/ }).click();
+  const mvs = page.getByRole("slider", { name: "Metronome volume" });
+  await mvs.focus();
+  await page.keyboard.press("Home");
+  assert.equal(await mvs.getAttribute("aria-valuenow"), "0");
+  await page.keyboard.press("ArrowUp");
+  assert.equal(await mvs.getAttribute("aria-valuenow"), "5");
+  await page.mouse.click(5, 300); // close the pop-up
+  // Music stops the metronome…
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByRole("button", { name: "Pause" }).waitFor();
+  await page.waitForFunction(() => document.querySelector(".metro").getAttribute("aria-pressed") === "false");
+  assert.equal(await page.locator(".vol-btn").getAttribute("aria-label"), trackVolLabel, "track volume untouched");
+  // …and the metronome pauses the music.
+  await metro.click();
+  await page.getByRole("button", { name: "Play", exact: true }).waitFor();
+  assert.ok(await metroOn());
+  assert.equal(await page.evaluate(() => document.querySelector("audio").paused), true);
+  await metro.click();
+  assert.ok(!(await metroOn()));
+  // Drag the weight up the rod: slower. A drag doesn't start or stop it.
+  const mb = await metro.boundingBox();
+  await page.mouse.move(mb.x + mb.width / 2, mb.y + mb.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 5; i++) await page.mouse.move(mb.x + mb.width / 2, mb.y + mb.height / 2 - i * 8);
+  await page.locator(".metro-bubble").waitFor();
+  await page.screenshot({ path: join(shots, "metronome-drag.png") });
+  await page.mouse.up();
+  const slower = await bpmNow();
+  assert.ok(slower < 80 && slower >= 40, `dragging up slows it, got ${slower}`);
+  assert.ok(!(await metroOn()), "a drag isn't a tap");
+  assert.equal(await page.locator(".metro-bubble").count(), 0);
+  await metro.focus();
+  await page.keyboard.press("ArrowUp");
+  const faster = await bpmNow();
+  assert.ok(faster > slower, "arrow up: one marking faster");
+  await page.waitForTimeout(500);
+  await page.reload();
+  await page.getByRole("button", { name: "Play", exact: true }).waitFor();
+  assert.equal(await bpmNow(), faster, "tempo remembered");
+  await page.evaluate(() => (location.hash = ""));
+  await page.locator(".keep-going").waitFor();
+
   step("Dad stars Unit 1's two songs → Done badge");
   await page.goto(URL);
   await longPress(page.locator(".book-title"));
@@ -509,6 +573,8 @@ try {
   }
   const hb = await page.getByRole("button", { name: "Hand position" }).boundingBox();
   assert.ok(hb && hb.x >= sideBox.x && hb.y + hb.height <= 800, "Hands button in the sidebar");
+  const mtb = await page.getByRole("button", { name: /^Metronome, / }).boundingBox();
+  assert.ok(mtb && mtb.x >= sideBox.x && mtb.y + mtb.height <= 800, "metronome in the sidebar");
   await page.getByRole("button", { name: "Hand position" }).click();
   const kb = await page.locator("svg.keyboard").boundingBox();
   assert.ok(kb.width >= 900, `keyboard is big in landscape, got ${kb.width}px`);
