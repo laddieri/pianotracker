@@ -1,19 +1,21 @@
+import { useEffect } from "react";
 import { useApp } from "../lib/store";
 import { useDad } from "../lib/dad";
-import { defaultMainBook, findItem, getBook } from "../lib/books";
+import { BOOKS, defaultMainBook, findItem, getBook, shortTitle } from "../lib/books";
 import { isBookComplete, isUnitComplete, nextItem, statusOf } from "../lib/progress";
-import { go } from "../lib/router";
+import { go, replace } from "../lib/router";
 import { useLongPress } from "../lib/hooks";
 import { StatusIcon, TYPE_LABEL } from "../components/Icons";
 import type { BookItem } from "../types";
 
-function ItemRow({ item }: { item: BookItem }) {
+function ItemRow({ item, warmup = false }: { item: BookItem; warmup?: boolean }) {
   const { progress, setStar } = useApp();
   const dad = useDad();
   const st = statusOf(progress[item.id]);
   return (
     <li className={`item-row ${st}`}>
-      <button className="item-open" onClick={() => go("item", item.id)}>
+      {/* "warmup" tells the item screen to step through the warm-up list with Next. */}
+      <button className="item-open" onClick={() => (warmup ? go("item", item.id, "warmup") : go("item", item.id))}>
         <StatusIcon status={st} />
         <span className="item-title">{item.title}</span>
         <span className="item-type">
@@ -34,27 +36,52 @@ function ItemRow({ item }: { item: BookItem }) {
   );
 }
 
-export function Home() {
+/** Home: one tab per book. The main book has Keep going and warm-ups; other books are for browsing. */
+export function Home({ bookId }: { bookId?: string }) {
   const { progress, settings, bookStates } = useApp();
   const dad = useDad();
-  const book = getBook(settings.mainBookId) ?? defaultMainBook();
+  const main = getBook(settings.mainBookId) ?? defaultMainBook();
+  const book = (bookId && getBook(bookId)) || main;
   const longPress = useLongPress(() => !dad.active && dad.openPrompt());
 
-  if (!book) return <div className="page-msg">No books found.</div>;
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [book?.id]);
 
+  if (!book || !main) return <div className="page-msg">No books found.</div>;
+
+  const isMain = book.id === main.id;
+  const tabs = [main, ...BOOKS.filter((b) => b.id !== main.id)];
   const loaded = !!bookStates[book.id]?.pdfName;
-  const next = nextItem(book, progress);
-  const done = isBookComplete(book, progress);
-  const warmup = settings.warmupItemIds.map((id) => findItem(id)).filter((r) => !!r);
+  const next = isMain ? nextItem(book, progress) : undefined;
+  const done = isMain && isBookComplete(book, progress);
+  const warmup = isMain ? settings.warmupItemIds.map((id) => findItem(id)).filter((r) => !!r) : [];
   const showWarmup = warmup.length > 0 && !warmup.every((r) => progress[r.item.id]?.starred);
 
   return (
     <div className="home">
+      {tabs.length > 1 && (
+        <nav className="book-tabs" role="tablist" aria-label="Books">
+          {tabs.map((b) => (
+            <button
+              key={b.id}
+              role="tab"
+              aria-selected={b.id === book.id}
+              className={b.id === book.id ? "book-tab on" : "book-tab"}
+              // Switching tabs replaces the history entry, so Back from a song returns to its tab.
+              onClick={() => (b.id === main.id ? replace() : replace("book", b.id))}
+            >
+              {shortTitle(b)}
+            </button>
+          ))}
+        </nav>
+      )}
+
       <header className="home-head">
         <h1 {...longPress} className="book-title" title="">
-          {book.title.replace(/^Supersonics\s+/i, "")}
+          {shortTitle(book)}
         </h1>
-        <p className="subtitle">My Book</p>
+        <p className="subtitle">{isMain ? "My Book" : "Review book"}</p>
         {dad.active && (
           <div className="dad-bar">
             <span>Dad mode</span>
@@ -68,22 +95,23 @@ export function Home() {
 
       {!loaded && (
         <div className="notice">
-          The book isn't on this tablet yet. <b>Ask Dad to load it.</b>
+          This book isn't on this tablet yet. <b>Ask Dad to load it.</b>
         </div>
       )}
 
-      {done ? (
-        <button className="keep-going celebrate" onClick={() => go("celebrate")}>
-          🎉 You finished the book!
-        </button>
-      ) : (
-        next && (
-          <button className="keep-going" onClick={() => go("item", next.id)}>
-            <span className="kg-label">Keep going</span>
-            <span className="kg-item">{next.title}</span>
+      {isMain &&
+        (done ? (
+          <button className="keep-going celebrate" onClick={() => go("celebrate")}>
+            🎉 You finished the book!
           </button>
-        )
-      )}
+        ) : (
+          next && (
+            <button className="keep-going" onClick={() => go("item", next.id)}>
+              <span className="kg-label">Keep going</span>
+              <span className="kg-item">{next.title}</span>
+            </button>
+          )
+        ))}
 
       {showWarmup && (
         <section className="unit warmup">
@@ -92,7 +120,7 @@ export function Home() {
           </h2>
           <ul>
             {warmup.map((r) => (
-              <ItemRow key={r.item.id} item={r.item} />
+              <ItemRow key={r.item.id} item={r.item} warmup />
             ))}
           </ul>
         </section>
@@ -104,7 +132,9 @@ export function Home() {
           <section key={u.id} className={complete ? "unit done" : "unit"}>
             <h2>
               <span>{u.title}</span>
-              {complete && <span className="done-badge">Done! Color in your map stop 🖍️</span>}
+              {complete && (
+                <span className="done-badge">{isMain ? "Done! Color in your map stop 🖍️" : "All starred ⭐"}</span>
+              )}
             </h2>
             <ul>
               {u.items.map((i) => (

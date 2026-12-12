@@ -52,6 +52,31 @@ button:disabled { opacity: 0.45; cursor: default; }
 /* ---------- home ---------- */
 .home { max-width: 900px; margin: 0 auto; padding: 24px 20px 48px; }
 .home-head { text-align: center; margin-bottom: 18px; }
+.book-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 auto 14px;
+  padding: 5px;
+  width: fit-content;
+  max-width: 100%;
+  border-radius: 999px;
+  background: var(--navy-soft);
+  overflow-x: auto;
+}
+.book-tab {
+  min-height: var(--tap);
+  padding: 0 24px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--navy);
+  font-family: var(--heading);
+  font-size: 1.15rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.book-tab.on { background: var(--navy); color: #fff; }
 .book-title {
   font-size: 2.4rem;
   user-select: none;
