@@ -237,22 +237,6 @@ button:disabled { opacity: 0.45; cursor: default; }
 .page-dots { position: absolute; bottom: 10px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px; pointer-events: none; }
 .dot { width: 14px; height: 14px; border-radius: 50%; border: 0; background: #cbd5e1; padding: 0; pointer-events: auto; }
 .dot.on { background: var(--navy); }
-.edge {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: var(--tap);
-  height: 96px;
-  border: 0;
-  background: rgba(30, 58, 138, 0.12);
-  color: var(--navy);
-  font-size: 2.4rem;
-  line-height: 1;
-}
-.edge.left { left: 0; border-radius: 0 16px 16px 0; }
-.edge.right { right: 0; border-radius: 16px 0 0 16px; }
-/* At the first/last page the edge tab moves to the previous/next item instead. */
-.edge.item { background: rgba(194, 65, 12, 0.14); color: var(--orange); }
 .next-btn {
   flex: none;
   display: inline-flex;
@@ -364,9 +348,42 @@ button:disabled { opacity: 0.45; cursor: default; }
 .scrub::-moz-range-progress { height: 12px; border-radius: 6px; background: var(--navy); }
 .scrub::-moz-range-thumb { width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 4px solid var(--navy); }
 .time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.95rem; min-width: 84px; text-align: right; }
-.speeds { display: flex; align-items: center; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.speed-wrap { position: relative; flex: none; }
+.speed-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 12px 0 18px;
+  border-radius: 999px;
+  border: 2px solid var(--navy);
+  background: #fff;
+  color: var(--navy);
+  font-family: var(--heading);
+  font-size: 1.2rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Slowed down: show it in orange so it's obvious she isn't at full speed yet. */
+.speed-btn.slow { border-color: var(--orange); color: var(--orange); }
+.speed-label { font-family: var(--body); font-size: 0.95rem; font-weight: 700; }
+.speed-btn svg { width: 20px; height: 20px; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.speed-pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(4, var(--tap));
+  gap: 10px;
+  padding: 14px;
+  border-radius: 20px;
+  background: #fff;
+  border: 2px solid var(--line);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
+}
 .chip, .step {
-  min-width: var(--tap);
+  width: var(--tap);
   height: var(--tap);
   border-radius: 999px;
   border: 2px solid var(--navy);
@@ -374,10 +391,17 @@ button:disabled { opacity: 0.45; cursor: default; }
   color: var(--navy);
   font-weight: 700;
   font-size: 1.15rem;
+  padding: 0;
 }
 .chip.on { background: var(--navy); color: #fff; }
 .step { border-color: var(--line); font-size: 1.5rem; }
-.speed-now { font-family: var(--heading); color: var(--orange); font-size: 1.3rem; min-width: 64px; text-align: center; }
+/* 50 60 70 80 / 90 100 − + */
+
+@media (max-width: 600px) {
+  .transport { flex-wrap: wrap; }
+  .scrub { order: 5; flex: 1 0 100%; }
+  .speed-wrap { margin-left: auto; }
+}
 
 /* ---------- modals & pin ---------- */
 .modal-back { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45); display: grid; place-items: center; z-index: 10; padding: 16px; }
@@ -462,11 +486,9 @@ button:disabled { opacity: 0.45; cursor: default; }
   .item-screen .transport { flex-wrap: wrap; }
   .item-screen .scrub { order: 5; flex: 1 0 100%; }
   .item-screen .time { margin-left: auto; }
-  .item-screen .speeds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-  .item-screen .speed-now { order: -1; grid-column: 1 / -1; text-align: left; min-width: 0; }
-  .item-screen .speed-now::before { content: "Speed "; color: var(--muted); font-family: var(--body); font-size: 1rem; }
-  .item-screen .chip,
-  .item-screen .step { min-width: 0; width: 100%; }
+  .item-screen .speed-wrap { order: 6; flex: 1 0 100%; }
+  .item-screen .speed-btn { width: 100%; justify-content: center; }
+  .item-screen .speed-pop { left: 0; right: auto; bottom: auto; top: calc(100% + 10px); }
   .item-screen .star-rule { text-align: left; }
   .item-screen .her-row { flex-direction: column; align-items: stretch; margin-top: auto; }
   .item-screen .learning-btn,

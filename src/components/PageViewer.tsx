@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { PdfPage } from "./PdfPage";
 import { loadBookPdf, pdfPageFor } from "../lib/pdf";
@@ -9,17 +9,21 @@ interface Props {
   pageStart: number; // printed
   pageEnd: number; // printed
   onPageChange?: (printed: number) => void;
-  /** Go to the next/previous item: swiping past the last/first page, or the edge tab there. */
+  /** Go to the next/previous item when swiping past the last/first page. */
   onNextItem?: () => void;
   onPrevItem?: () => void;
-  nextLabel?: string;
-  prevLabel?: string;
+  ref?: Ref<PageViewerHandle>;
+}
+
+export interface PageViewerHandle {
+  /** Turn to the next page if there is one. Returns false on the last page. */
+  nextPage(): boolean;
 }
 
 const SWIPE_PX = 70;
 
-/** Shows printed pages pageStart..pageEnd. Swipe, or tap the left/right edge, to turn. */
-export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, onNextItem, onPrevItem, nextLabel, prevLabel }: Props) {
+/** Shows printed pages pageStart..pageEnd. Swipe (or the item screen's Next button) to turn. */
+export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, onNextItem, onPrevItem, ref }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null | undefined>(undefined);
   const [index, setIndex] = useState(0);
   const strip = useRef<HTMLDivElement>(null);
@@ -53,20 +57,20 @@ export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, o
     const n = Math.max(0, Math.min(pages.length - 1, i));
     el.scrollTo({ left: n * el.clientWidth, behavior: "smooth" });
   };
+  useImperativeHandle(ref, () => ({
+    nextPage() {
+      if (index >= pages.length - 1) return false;
+      goTo(index + 1);
+      return true;
+    },
+  }));
+
 
   const onScroll = () => {
     const el = strip.current;
     if (!el) return;
     const i = Math.round(el.scrollLeft / el.clientWidth);
     if (i !== index) setIndex(i);
-  };
-
-  const onClick = (e: React.MouseEvent) => {
-    if (pages.length < 2) return;
-    const r = strip.current!.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width;
-    if (x < 0.2) goTo(index - 1);
-    else if (x > 0.8) goTo(index + 1);
   };
 
   // Swiping past the last (or first) page moves to the next (or previous) item.
@@ -87,9 +91,6 @@ export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, o
     if (dx > 0 && start.index === 0) onPrevItem?.();
   };
 
-  const atFirst = index === 0;
-  const atLast = index === pages.length - 1;
-
   if (doc === undefined) return <div className="page-msg">Opening the book…</div>;
   if (doc === null)
     return (
@@ -102,7 +103,7 @@ export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, o
 
   return (
     <div className="viewer">
-      <div className="strip" ref={strip} onScroll={onScroll} onClick={onClick} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+      <div className="strip" ref={strip} onScroll={onScroll} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         {pages.map((p) => (
           <div className="slide" key={p}>
             <PdfPage doc={doc} pageNumber={pdfPageFor(p, offset)} label={`Page ${p}`} fit="auto" />
@@ -115,28 +116,6 @@ export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, o
             <button key={p} className={i === index ? "dot on" : "dot"} onClick={() => goTo(i)} tabIndex={-1} />
           ))}
         </div>
-      )}
-      {!atFirst ? (
-        <button className="edge left" onClick={() => goTo(index - 1)} aria-label="Previous page">
-          ‹
-        </button>
-      ) : (
-        onPrevItem && (
-          <button className="edge left item" onClick={onPrevItem} aria-label={`Back to ${prevLabel ?? "the previous one"}`}>
-            ‹
-          </button>
-        )
-      )}
-      {!atLast ? (
-        <button className="edge right" onClick={() => goTo(index + 1)} aria-label="Next page">
-          ›
-        </button>
-      ) : (
-        onNextItem && (
-          <button className="edge right item" onClick={onNextItem} aria-label={`Next: ${nextLabel ?? "the next one"}`}>
-            ›
-          </button>
-        )
       )}
     </div>
   );

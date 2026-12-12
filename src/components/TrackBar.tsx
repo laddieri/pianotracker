@@ -125,26 +125,66 @@ export function TrackBar({ url, loading, speed, onSpeed }: Props) {
         <span className="time">
           {fmt(dragging ?? time)} / {fmt(dur)}
         </span>
+        <SpeedPicker speed={speed} onSpeed={onSpeed} />
       </div>
-      <div className="speeds" role="group" aria-label="Speed">
-        <button className="step" onClick={() => onSpeed(clampSpeed(speed - 0.05))} aria-label="Slower" disabled={speed <= 0.5}>
-          −
-        </button>
-        {CHIPS.map((c) => (
-          <button
-            key={c}
-            className={Math.abs(c - speed) < 0.001 ? "chip on" : "chip"}
-            onClick={() => onSpeed(c)}
-            aria-pressed={Math.abs(c - speed) < 0.001}
-          >
-            {Math.round(c * 100)}
+    </div>
+  );
+}
+
+/**
+ * One "Speed 75%" button that opens a small panel of big chips (50–100) and −/+ for 5% steps.
+ * Picking a chip closes it; −/+ keep it open for fine-tuning; tapping elsewhere closes it.
+ */
+function SpeedPicker({ speed, onSpeed }: { speed: number; onSpeed: (s: number) => void }) {
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const pct = Math.round(speed * 100);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open]);
+
+  return (
+    <div className="speed-wrap" ref={wrap}>
+      <button
+        className={speed < 1 ? "speed-btn slow" : "speed-btn"}
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        aria-label={`Speed ${pct}%`}
+      >
+        <span className="speed-label">Speed</span> {pct}%
+        <svg viewBox="0 0 24 24" aria-hidden>
+          <path d={open ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6"} fill="none" />
+        </svg>
+      </button>
+      {open && (
+        <div className="speed-pop" role="group" aria-label="Choose a speed">
+          {CHIPS.map((c) => (
+            <button
+              key={c}
+              className={Math.abs(c - speed) < 0.001 ? "chip on" : "chip"}
+              onClick={() => {
+                onSpeed(c);
+                setOpen(false);
+              }}
+              aria-pressed={Math.abs(c - speed) < 0.001}
+            >
+              {Math.round(c * 100)}
+            </button>
+          ))}
+          <button className="step" onClick={() => onSpeed(clampSpeed(speed - 0.05))} aria-label="Slower" disabled={speed <= 0.5}>
+            −
           </button>
-        ))}
-        <button className="step" onClick={() => onSpeed(clampSpeed(speed + 0.05))} aria-label="Faster" disabled={speed >= 1}>
-          +
-        </button>
-        <span className="speed-now">{Math.round(speed * 100)}%</span>
-      </div>
+          <button className="step" onClick={() => onSpeed(clampSpeed(speed + 0.05))} aria-label="Faster" disabled={speed >= 1}>
+            +
+          </button>
+        </div>
+      )}
     </div>
   );
 }

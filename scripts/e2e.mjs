@@ -174,8 +174,15 @@ try {
   await page.locator(".pdf-page canvas").first().waitFor();
   await page.getByText("p. 10 of 10–11").waitFor();
   await page.getByText("To earn your star: play it with the backing track at 100% without stopping.").waitFor();
-  await page.getByRole("button", { name: "70" }).click();
-  await page.getByRole("button", { name: "Faster" }).click();
+  assert.equal(await page.getByRole("button", { name: "70", exact: true }).count(), 0, "speed chips hidden until opened");
+  await page.getByRole("button", { name: "Speed 100%" }).click();
+  await page.getByRole("button", { name: "70", exact: true }).click(); // picking a chip closes the popup
+  assert.equal(await page.getByRole("button", { name: "70", exact: true }).count(), 0, "popup closes after a pick");
+  await page.getByRole("button", { name: "Speed 70%" }).click();
+  await page.getByRole("button", { name: "Faster" }).click(); // −/+ keep it open
+  await page.getByRole("button", { name: "Speed 75%" }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Faster" }).count(), 1, "popup stays open for −/+");
+  await page.screenshot({ path: join(shots, "item-speed-popup.png") });
   await page.getByRole("button", { name: "Play" }).click();
   await page.waitForTimeout(1200);
   const a = await page.evaluate(() => {
@@ -188,27 +195,32 @@ try {
   assert.ok(a.t > 0.3, "audio advancing");
   await page.waitForTimeout(400);
   await page.screenshot({ path: join(shots, "item-piece.png") });
-  step("two-page piece: tap right edge turns page");
+  assert.equal(await page.getByRole("button", { name: "Faster" }).count(), 0, "tapping elsewhere closed the popup");
+  assert.equal(await page.locator(".edge").count(), 0, "no arrow overlays on the music");
+  step("two-page piece: Next turns the page first");
   await page.getByRole("button", { name: "Next page" }).click();
   await page.getByText("p. 11 of 10–11").waitFor();
   await page.getByRole("button", { name: "Pause" }).click();
 
   step("speed remembered per item");
   await page.goto(URL + "#/item/primer-d.u1.brother-john");
-  await page.getByText("100%").waitFor();
+  await page.getByRole("button", { name: "Speed 100%" }).waitFor();
   await page.goto(URL + "#/item/primer-d.u1.far-far-away");
-  await page.getByText("75%").waitFor();
+  await page.getByRole("button", { name: "Speed 75%" }).waitFor();
 
-  step("Next button, edge tab and swipes move between items; Back still goes Home");
+  step("Next (page, then song) and swipes move between items; Back still goes Home");
   await page.goto(URL);
   await page.locator(".unit", { hasText: "Unit 1" }).getByRole("button", { name: /Far, Far Away/ }).click();
   await page.locator(".tb-title h1", { hasText: "Far, Far Away" }).waitFor();
   await page.locator(".pdf-page canvas").first().waitFor();
   await page.getByRole("button", { name: "Next page" }).click();
   await page.getByText("p. 11 of 10–11").waitFor();
-  await page.locator(".edge.right.item").click(); // last page: edge tab now goes to the next song
+  await page.getByRole("button", { name: "Next: Brother John" }).click(); // last page: Next goes to the next song
   await page.locator(".tb-title h1", { hasText: "Brother John" }).waitFor();
   await page.getByText("p. 12 of 12–13").waitFor();
+  assert.equal(await page.locator(".next-btn").getAttribute("aria-label"), "Next page");
+  await page.locator(".next-btn").click();
+  await page.getByText("p. 13 of 12–13").waitFor();
   await page.locator(".next-btn").click();
   await page.locator(".tb-title h1", { hasText: "Rote piece" }).waitFor();
   await page.locator(".pdf-page canvas").first().waitFor();
@@ -294,7 +306,9 @@ try {
   const sideBox = await page.locator(".bottom").boundingBox();
   assert.ok(pageBox.height >= 780, `page should fill the height, got ${pageBox.height}px`);
   assert.ok(sideBox.x >= pageBox.x + pageBox.width, "controls sit beside the page, not under it");
-  for (const name of ["Play", "Start again", "70", "100"]) {
+  await page.getByRole("button", { name: /^Speed / }).click();
+  await page.screenshot({ path: join(shots, "item-landscape-speed.png") });
+  for (const name of ["Play", "Start again", "50", "100", "Faster"]) {
     const b = await page.getByRole("button", { name, exact: true }).boundingBox();
     assert.ok(b && b.y + b.height <= 800, `${name} visible without scrolling`);
   }
