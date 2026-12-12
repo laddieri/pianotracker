@@ -62,19 +62,28 @@ export function Home({ bookId }: { bookId?: string }) {
   return (
     <div className="home">
       {tabs.length > 1 && (
-        <nav className="book-tabs" role="tablist" aria-label="Books">
-          {tabs.map((b) => (
-            <button
-              key={b.id}
-              role="tab"
-              aria-selected={b.id === book.id}
-              className={b.id === book.id ? "book-tab on" : "book-tab"}
-              // Switching tabs replaces the history entry, so Back from a song returns to its tab.
-              onClick={() => (b.id === main.id ? replace() : replace("book", b.id))}
-            >
-              {shortTitle(b)}
-            </button>
-          ))}
+        <nav className="book-picker">
+          <label>
+            <span className="bp-label">📚 Book</span>
+            <span className="bp-select">
+              <select
+                aria-label="Book"
+                value={book.id}
+                // Switching books replaces the history entry, so Back from a song returns to this book.
+                onChange={(e) => (e.target.value === main.id ? replace() : replace("book", e.target.value))}
+              >
+                {tabs.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {shortTitle(b)}
+                    {b.id === main.id ? " (my book)" : ""}
+                  </option>
+                ))}
+              </select>
+              <svg viewBox="0 0 24 24" aria-hidden>
+                <path d="M6 9l6 6 6-6" fill="none" />
+              </svg>
+            </span>
+          </label>
         </nav>
       )}
 

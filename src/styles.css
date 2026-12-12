@@ -52,31 +52,38 @@ button:disabled { opacity: 0.45; cursor: default; }
 /* ---------- home ---------- */
 .home { max-width: 900px; margin: 0 auto; padding: 24px 20px 48px; }
 .home-head { text-align: center; margin-bottom: 18px; }
-.book-tabs {
-  display: flex;
-  justify-content: center;
-  gap: 6px;
-  margin: 0 auto 14px;
-  padding: 5px;
-  width: fit-content;
-  max-width: 100%;
-  border-radius: 999px;
-  background: var(--navy-soft);
-  overflow-x: auto;
-}
-.book-tab {
+/* Book switcher: a native drop-down (Android shows a big, finger-friendly list). */
+.book-picker { display: flex; justify-content: center; margin: 0 auto 14px; }
+.book-picker label { display: inline-flex; align-items: center; gap: 10px; }
+.bp-label { color: var(--muted); font-weight: 700; }
+.bp-select { position: relative; display: inline-flex; }
+.bp-select select {
+  appearance: none;
+  -webkit-appearance: none;
   min-height: var(--tap);
-  padding: 0 24px;
-  border: 0;
+  padding: 0 48px 0 22px;
   border-radius: 999px;
-  background: transparent;
+  border: 2px solid var(--navy);
+  background: var(--navy-soft);
   color: var(--navy);
   font-family: var(--heading);
   font-size: 1.15rem;
   font-weight: 600;
-  white-space: nowrap;
+  cursor: pointer;
 }
-.book-tab.on { background: var(--navy); color: #fff; }
+.bp-select svg {
+  position: absolute;
+  right: 16px;
+  top: 50%;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  stroke: var(--navy);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
 .book-title {
   font-size: 2.4rem;
   user-select: none;
