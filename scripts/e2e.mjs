@@ -435,6 +435,41 @@ try {
   assert.ok(await page.getByRole("button", { name: "Start again" }).isDisabled());
   await page.locator(".lock-hint.nudge").waitFor();
   await page.screenshot({ path: join(shots, "practice-locked.png") });
+
+  step("while locked: one listen a day for each song in the unit she's working on (Unit 2)");
+  const titles = { "primer-d.u2.andy-armadillo": "Andy Armadillo", "primer-d.u2.twinkle-twinkle-little-star": "Twinkle", "primer-d.u1.far-far-away": "Far, Far Away" };
+  const openSong = async (id) => {
+    await page.evaluate((h) => location.replace(h), `#/item/${id}`); // no extra history entries
+    await page.locator(".tb-title h1", { hasText: titles[id] }).waitFor();
+    await page.locator(".pdf-page canvas").first().waitFor();
+  };
+  await page.getByText("Practice on your own first!").waitFor(); // Unit 1 is all starred: no free listen
+  await openSong("primer-d.u2.andy-armadillo");
+  await page.getByText("You can listen to this song once now.").waitFor();
+  assert.ok(await page.getByRole("button", { name: "Start again" }).isDisabled());
+  await page.getByRole("button", { name: "Play (your one listen)" }).click();
+  await page.waitForFunction(() => !document.querySelector("audio").paused);
+  await page.getByText("Your one listen of this song today.").waitFor();
+  assert.ok(await page.getByRole("slider", { name: "Position in the song" }).isDisabled(), "no scrubbing back");
+  await page.screenshot({ path: join(shots, "practice-one-listen.png") });
+  await page.getByRole("button", { name: "Pause" }).click(); // pausing is fine…
+  await page.getByRole("button", { name: "Play", exact: true }).click(); // …and so is carrying on
+  await page.waitForFunction(() => !document.querySelector("audio").paused);
+  await page.evaluate(() => {
+    const a = document.querySelector("audio");
+    a.currentTime = a.duration - 0.3;
+  });
+  await page.getByRole("button", { name: "Play (locked)" }).waitFor(); // played to the end: used up
+  await page.getByText("You've had today's listen of this song.").waitFor();
+  await openSong("primer-d.u2.twinkle-twinkle-little-star");
+  await page.getByRole("button", { name: "Play (your one listen)" }).click();
+  await page.waitForFunction(() => !document.querySelector("audio").paused);
+  await openSong("primer-d.u2.andy-armadillo"); // leaving the song ends its listen
+  await openSong("primer-d.u2.twinkle-twinkle-little-star");
+  await page.getByRole("button", { name: "Play (locked)" }).waitFor();
+  await page.reload(); // remembered for the day
+  await page.getByText("You've had today's listen of this song.").waitFor();
+  await openSong("primer-d.u1.far-far-away");
   await page.clock.runFor(2 * 60_000);
   const m2 = await ringMinutes();
   assert.ok(m2 >= m0 + 1 && m2 <= m0 + 3, `two minutes on the page count, ${m0} → ${m2}`);

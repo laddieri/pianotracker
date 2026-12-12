@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMediaQuery } from "../lib/hooks";
-import { useTrackLock } from "../lib/practiceTimer";
+import { usePractice, useTrackAccess } from "../lib/practiceTimer";
 
 /** Fired when she taps the locked Play button, so the hint can wiggle. */
 const LOCKED_TAP = "pianotracker:locked-tap";
@@ -9,6 +9,7 @@ const CHIPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
 const clampSpeed = (s: number) => Math.round(Math.min(1, Math.max(0.5, s)) * 20) / 20;
 
 interface Props {
+  itemId: string;
   url: string | null;
   loading: boolean;
   speed: number;
@@ -26,19 +27,24 @@ function fmt(t: number) {
 }
 
 /** Backing-track player: play/pause, restart, scrubber, pitch-preserving speed, and volume. */
-export function TrackBar({ url, loading, speed, onSpeed, volume, onVolume }: Props) {
+export function TrackBar({ itemId, url, loading, speed, onSpeed, volume, onVolume }: Props) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [dur, setDur] = useState(0);
   const [dragging, setDragging] = useState<number | null>(null);
-  const lockedFor = useTrackLock();
-  const locked = lockedFor > 0;
+  const access = useTrackAccess(itemId);
+  const { startListen, endListen } = usePractice();
+  const locked = access.state === "locked";
+  const open = access.state === "open";
+  const listening = access.state === "listening";
 
   // Locked (e.g. Dad left Dad mode with a track playing): stop it.
   useEffect(() => {
     if (locked) audio.current?.pause();
   }, [locked]);
+  // Leaving the song ends its one listen.
+  useEffect(() => () => endListen(itemId), [itemId, endListen]);
 
   // Keep the pitch while changing tempo — the most important feature.
   const applyRate = () => {
@@ -68,6 +74,7 @@ export function TrackBar({ url, loading, speed, onSpeed, volume, onVolume }: Pro
       window.dispatchEvent(new Event(LOCKED_TAP));
       return;
     }
+    if (access.state === "free") startListen(itemId); // uses today's one listen of this song
     if (a.paused) {
       applyRate();
       try {
@@ -79,7 +86,7 @@ export function TrackBar({ url, loading, speed, onSpeed, volume, onVolume }: Pro
   };
   const restart = async () => {
     const a = audio.current;
-    if (!a || locked) return;
+    if (!a || !open) return;
     a.currentTime = 0;
     setTime(0);
     if (a.paused) {
@@ -106,13 +113,18 @@ export function TrackBar({ url, loading, speed, onSpeed, volume, onVolume }: Pro
         onTimeUpdate={(e) => dragging === null && setTime(e.currentTarget.currentTime)}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
-        onEnded={() => setPlaying(false)}
+        onEnded={() => {
+          setPlaying(false);
+          if (listening) endListen(itemId);
+        }}
       />
       <div className="transport">
         <button
           className={locked ? "play locked" : "play"}
           onClick={toggle}
-          aria-label={locked ? "Play (locked)" : playing ? "Pause" : "Play"}
+          aria-label={
+            locked ? "Play (locked)" : playing ? "Pause" : access.state === "free" ? "Play (your one listen)" : "Play"
+          }
         >
           {locked ? (
             <svg viewBox="0 0 24 24" aria-hidden>
@@ -130,7 +142,7 @@ export function TrackBar({ url, loading, speed, onSpeed, volume, onVolume }: Pro
             </svg>
           )}
         </button>
-        <button className="restart" onClick={restart} aria-label="Start again" disabled={locked}>
+        <button className="restart" onClick={restart} aria-label="Start again" disabled={!open}>
           <svg viewBox="0 0 24 24" aria-hidden>
             <path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" />
           </svg>
@@ -143,6 +155,7 @@ export function TrackBar({ url, loading, speed, onSpeed, volume, onVolume }: Pro
           step={0.1}
           value={dragging ?? time}
           aria-label="Position in the song"
+          disabled={!open} // one listen plays straight through
           onChange={(e) => setDragging(Number(e.target.value))}
           onPointerUp={() => {
             if (dragging !== null && audio.current) audio.current.currentTime = dragging;
@@ -329,23 +342,34 @@ function SpeakerIcon({ volume }: { volume: number }) {
  * The line under the player: the star rule, or, while the recording is still locked, how much
  * longer she practises on her own first.
  */
-export function TrackHint({ children }: { children: React.ReactNode }) {
-  const lockedFor = useTrackLock();
+export function TrackHint({ itemId, children }: { itemId: string; children: React.ReactNode }) {
+  const access = useTrackAccess(itemId);
   const [nudge, setNudge] = useState(0);
   useEffect(() => {
     const on = () => setNudge((n) => n + 1);
     window.addEventListener(LOCKED_TAP, on);
     return () => window.removeEventListener(LOCKED_TAP, on);
   }, []);
-  if (lockedFor <= 0) return <>{children}</>;
-  const mins = Math.ceil(lockedFor / 60);
+  if (access.state === "open") return <>{children}</>;
+  const mins = Math.ceil(access.lockedFor / 60);
+  const left = (
+    <b>
+      {mins} {mins === 1 ? "minute" : "minutes"}
+    </b>
+  );
+  const text =
+    access.state === "free" ? (
+      <>🎧 You can listen to this song once now. Unlimited listening unlocks in {left}.</>
+    ) : access.state === "listening" ? (
+      <>🎧 Your one listen of this song today. Unlimited listening unlocks in {left}.</>
+    ) : access.used ? (
+      <>🔒 You've had today's listen of this song. Unlimited listening unlocks in {left}.</>
+    ) : (
+      <>🔒 Practice on your own first! The recording unlocks in {left}.</>
+    );
   return (
     <p key={nudge} className={nudge ? "star-rule lock-hint nudge" : "star-rule lock-hint"} role="status">
-      🔒 Practice on your own first! The recording unlocks in{" "}
-      <b>
-        {mins} {mins === 1 ? "minute" : "minutes"}
-      </b>
-      .
+      {text}
     </p>
   );
 }

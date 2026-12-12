@@ -64,6 +64,10 @@ pick a single `.zip` holding the PDF and all the MP3s.
   While a goal is set, the backing tracks stay locked each day until she has practised half of
   it (Play shows a padlock and the line under the player says how long is left; the ring has a
   mark at the halfway point). Never locked in Dad mode; Dad tools has a switch to turn it off.
+  While locked, each song with a track in the lowest unit of the main book that still has stars
+  missing gets **one listen a day**: the first Play uses it; pause and resume are fine, but Start
+  again and the scrubber are off, and it ends when the track finishes or she leaves the song. The
+  songs she's used it on are saved with the day (`listened` on the practice record).
 - **Dad mode:** long-press the book title (Home) or the item title (item screen) and enter the
   4-digit PIN (set on first use). Star/unstar items, and in **Dad tools**: load a book, calibrate
   pages, set warm-up songs, set the daily practice goal, export/import progress, remove a book's files, reset progress. Dad
