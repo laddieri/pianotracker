@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../lib/store";
 import { useDad } from "../../lib/dad";
 import { BOOKS, getBook, trackItems } from "../../lib/books";
@@ -8,6 +8,7 @@ import { forgetBookPdf } from "../../lib/pdf";
 import { requestPersist } from "../../lib/storage";
 import { go } from "../../lib/router";
 import { DadHeader } from "./DadHeader";
+import { extractZip, isZip } from "../../lib/zip";
 import type { BookMap, StoredFile } from "../../types";
 
 export function LoadBook({ bookId }: { bookId?: string }) {
@@ -36,8 +37,10 @@ function LoadFiles({ book }: { book: BookMap }) {
   const app = useApp();
   const dad = useDad();
   const input = useRef<HTMLInputElement>(null);
+  const [picked, setPicked] = useState<File[]>([]);
+  const [reading, setReading] = useState(false);
   const [result, setResult] = useState<MatchResult | null>(null);
-  const [manual, setManual] = useState<Record<string, number>>({}); // itemId -> index into unmatchedFiles
+  const [manual, setManual] = useState<Record<string, string>>({}); // itemId -> file name
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState<{ persisted: boolean | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,10 +52,46 @@ function LoadFiles({ book }: { book: BookMap }) {
     input.current?.click();
   };
 
-  const onFiles = (list: FileList | null) => {
+  // If Dad backs out of the picker, no change event fires: release the hold here.
+  useEffect(() => {
+    const el = input.current;
+    const onCancel = () => dad.holdOpen(false);
+    el?.addEventListener("cancel", onCancel);
+    return () => el?.removeEventListener("cancel", onCancel);
+  }, [dad]);
+
+  // Each pick ADDS to the selection, so a picker that allows only one file at a
+  // time still works. A .zip is unpacked into its PDF and tracks.
+  const onFiles = async (list: File[]) => {
     dad.holdOpen(false);
-    if (!list?.length) return;
-    setResult(matchFiles(book, Array.from(list)));
+    if (!list.length) return;
+    setError(null);
+    setSaved(null);
+    setReading(true);
+    try {
+      const added: File[] = [];
+      for (const f of list) {
+        if (isZip(f)) {
+          const inner = await extractZip(f);
+          if (!inner.length) setError(`${f.name} has no PDF or MP3 files in it.`);
+          added.push(...inner);
+        } else added.push(f);
+      }
+      const byName = new Map(picked.map((f) => [f.name, f]));
+      for (const f of added) byName.set(f.name, f); // re-picking a file replaces it
+      const next = [...byName.values()];
+      setPicked(next);
+      setResult(matchFiles(book, next));
+    } catch (e) {
+      setError(`Couldn't read that file: ${(e as Error).message}`);
+    } finally {
+      setReading(false);
+    }
+  };
+
+  const startOver = () => {
+    setPicked([]);
+    setResult(null);
     setManual({});
     setSaved(null);
     setError(null);
@@ -61,8 +100,9 @@ function LoadFiles({ book }: { book: BookMap }) {
   const final = (): Record<string, File> => {
     if (!result) return {};
     const out = { ...result.matched };
-    for (const [itemId, idx] of Object.entries(manual)) {
-      if (idx >= 0) out[itemId] = result.unmatchedFiles[idx];
+    for (const [itemId, name] of Object.entries(manual)) {
+      const f = result.unmatchedItems.includes(itemId) ? result.unmatchedFiles.find((x) => x.name === name) : undefined;
+      if (f) out[itemId] = f;
     }
     return out;
   };
@@ -105,9 +145,9 @@ function LoadFiles({ book }: { book: BookMap }) {
 
   const tracks = result ? final() : {};
   const nMatched = Object.keys(tracks).length;
-  const usedManual = new Set(Object.values(manual).filter((i) => i >= 0));
-  const stillUnmatchedItems = result?.unmatchedItems.filter((id) => !(manual[id] >= 0)) ?? [];
-  const stillUnmatchedFiles = result?.unmatchedFiles.filter((_, i) => !usedManual.has(i)) ?? [];
+  const usedManual = new Set(Object.values(manual).filter(Boolean));
+  const stillUnmatchedItems = result?.unmatchedItems.filter((id) => !manual[id]) ?? [];
+  const stillUnmatchedFiles = result?.unmatchedFiles.filter((f) => !usedManual.has(f.name)) ?? [];
 
   return (
     <div className="dad-screen">
@@ -116,19 +156,32 @@ function LoadFiles({ book }: { book: BookMap }) {
         <section className="card">
           <h2>1. Pick the files</h2>
           <p>
-            Select the PDF <b>{book.pdfFile}</b> and all {items.length} MP3 tracks together.
+            Select the PDF <b>{book.pdfFile}</b> and the {items.length} MP3 tracks. You can pick them all at once, a few
+            at a time, or one by one — each pick adds to the list. Or pick a single <b>.zip</b> that holds them all.
           </p>
-          <button className="btn big" onClick={pick}>
-            Choose files…
-          </button>
+          <div className="row">
+            <button className="btn big" onClick={pick} disabled={reading}>
+              {reading ? "Reading…" : picked.length ? "Add more files…" : "Choose files…"}
+            </button>
+            {picked.length > 0 && (
+              <button className="btn ghost" onClick={startOver} disabled={reading}>
+                Start over
+              </button>
+            )}
+          </div>
+          {picked.length > 0 && (
+            <p className="muted">
+              {picked.length} file{picked.length === 1 ? "" : "s"} picked so far.
+            </p>
+          )}
           <input
             ref={input}
             type="file"
             multiple
             hidden
-            accept=".pdf,.mp3,audio/*,application/pdf"
+            accept=".pdf,.mp3,.zip,audio/*,application/pdf,application/zip"
             onChange={(e) => {
-              onFiles(e.target.files);
+              onFiles(Array.from(e.target.files ?? []));
               e.target.value = "";
             }}
           />
@@ -144,19 +197,20 @@ function LoadFiles({ book }: { book: BookMap }) {
 
             {result.unmatchedItems.length > 0 && (
               <>
-                <h3>Songs without a track</h3>
+                <h3>Still missing ({stillUnmatchedItems.length})</h3>
+                {result.unmatchedFiles.length === 0 && <p className="muted">Tap “Add more files…” to pick them.</p>}
                 <ul className="assign">
                   {result.unmatchedItems.map((id) => (
                     <li key={id}>
                       <span>{title(id)}</span>
                       <select
-                        value={manual[id] ?? -1}
-                        onChange={(e) => setManual((m) => ({ ...m, [id]: Number(e.target.value) }))}
+                        value={manual[id] ?? ""}
+                        onChange={(e) => setManual((m) => ({ ...m, [id]: e.target.value }))}
                         disabled={result.unmatchedFiles.length === 0}
                       >
-                        <option value={-1}>— choose a file —</option>
-                        {result.unmatchedFiles.map((f, i) => (
-                          <option key={i} value={i} disabled={usedManual.has(i) && manual[id] !== i}>
+                        <option value="">— choose a file —</option>
+                        {result.unmatchedFiles.map((f) => (
+                          <option key={f.name} value={f.name} disabled={usedManual.has(f.name) && manual[id] !== f.name}>
                             {f.name}
                           </option>
                         ))}
