@@ -210,7 +210,7 @@ button:disabled { opacity: 0.45; cursor: default; }
   display: grid;
   place-items: center;
 }
-.back svg { width: 28px; height: 28px; stroke: var(--navy); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.back svg { width: 28px; height: 28px; stroke: var(--navy); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
 .tb-title { flex: 1; min-width: 0; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .tb-title h1 { font-size: 1.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tb-unit { color: var(--muted); font-size: 0.9rem; }
@@ -253,6 +253,23 @@ button:disabled { opacity: 0.45; cursor: default; }
   font-weight: 600;
 }
 .next-btn svg { width: 26px; height: 26px; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.last-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: var(--tap);
+  padding: 0 18px 0 10px;
+  border-radius: 999px;
+  border: 2px solid var(--navy);
+  background: #fff;
+  color: var(--navy);
+  font-family: var(--heading);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.last-btn svg { width: 26px; height: 26px; stroke: var(--navy); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
 
 .bottom {
   border-top: 2px solid var(--line);
@@ -397,10 +414,85 @@ button:disabled { opacity: 0.45; cursor: default; }
 .step { border-color: var(--line); font-size: 1.5rem; }
 /* 50 60 70 80 / 90 100 − + */
 
+/* volume: a tall slider in the landscape sidebar, a speaker button + pop-up in portrait */
+.vol-wrap { position: relative; flex: none; }
+.vol-btn {
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: 50%;
+  border: 2px solid var(--navy);
+  background: #fff;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.speaker { width: 28px; height: 28px; fill: none; stroke: var(--navy); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.speaker .cone { fill: var(--navy); }
+.vol-pop {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  z-index: 5;
+  padding: 16px 6px;
+  border-radius: 20px;
+  background: #fff;
+  border: 2px solid var(--line);
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
+}
+.vol-pop .vslider { height: 200px; }
+.vol.inline { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.vslider {
+  width: 44px;
+  height: 160px;
+  display: flex;
+  justify-content: center;
+  padding: 14px 0;
+  touch-action: none;
+  cursor: pointer;
+  border-radius: 22px;
+}
+.vslider:focus-visible { outline: 3px solid var(--navy-soft); }
+.vs-track { position: relative; width: 12px; height: 100%; border-radius: 6px; background: var(--line); }
+.vs-fill { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 6px; background: var(--navy); }
+.vs-thumb {
+  position: absolute;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  margin: 0 0 -14px -14px;
+  border-radius: 50%;
+  background: #fff;
+  border: 4px solid var(--navy);
+}
+
+/* Portrait: keep the bottom bar short so the page gets the height. The star rule and
+   "I'm learning it" share a row under the player. */
+@media (orientation: portrait) and (min-width: 601px) {
+  .item-screen > .bottom {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 14px;
+    padding-top: 8px;
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .item-screen > .bottom > .trackbar { grid-column: 1 / -1; }
+  .item-screen > .bottom > .star-rule { text-align: left; }
+  .item-screen > .bottom > .her-row { grid-column: 2; justify-content: flex-end; }
+  .item-screen > .bottom > .her-row:only-child { grid-column: 1 / -1; justify-content: center; }
+}
+.item-screen .play { width: 60px; height: 60px; }
+.item-screen .play svg { width: 32px; height: 32px; }
+.item-screen .star-rule { font-size: 0.85rem; }
+.item-screen .learning-btn, .item-screen .earned { min-height: 52px; font-size: 1.15rem; padding: 0 20px 0 12px; gap: 8px; }
+.item-screen .learning-btn svg, .item-screen .earned svg { width: 30px; height: 30px; }
+.item-screen .topbar { min-height: 60px; }
+
 @media (max-width: 600px) {
   .transport { flex-wrap: wrap; }
   .scrub { order: 5; flex: 1 0 100%; }
   .speed-wrap { margin-left: auto; }
+  .last-btn, .next-btn { font-size: 0; gap: 0; padding: 0 12px; }
 }
 
 /* ---------- modals & pin ---------- */
@@ -455,7 +547,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 @media (orientation: landscape) {
   .item-screen {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(290px, 28vw, 370px);
+    grid-template-columns: minmax(0, 1fr) clamp(220px, 19vw, 260px);
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-areas: "page top" "page side";
   }
@@ -465,34 +557,53 @@ button:disabled { opacity: 0.45; cursor: default; }
     flex-wrap: wrap;
     gap: 8px;
     min-height: 0;
-    padding: 10px 14px 0;
+    padding: 8px 12px 0;
     border-bottom: 0;
     border-left: 2px solid var(--line);
   }
-  .item-screen > .topbar .tb-title { order: 5; flex: 1 0 100%; }
-  .item-screen > .topbar .tb-title h1 { white-space: normal; font-size: 1.4rem; }
+  .item-screen > .topbar .back { width: 48px; height: 48px; }
   .item-screen > .topbar .tb-page { margin-left: auto; }
+  .item-screen > .topbar .tb-title { order: 5; flex: 1 0 100%; }
+  .item-screen > .topbar .tb-title h1 { white-space: normal; font-size: 1.2rem; line-height: 1.2; }
+  .item-screen > .topbar .tb-unit { font-size: 0.85rem; }
+  .item-screen > .topbar .last-btn,
+  .item-screen > .topbar .next-btn { order: 6; flex: 1 1 0; min-height: 48px; font-size: 1.05rem; padding: 0 8px; justify-content: center; }
   .item-screen > .bottom {
     grid-area: side;
     justify-content: flex-start;
-    gap: 14px;
-    padding: 12px 14px 14px;
-    padding-bottom: max(14px, env(safe-area-inset-bottom));
+    gap: 10px;
+    padding: 10px 12px 12px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
     border-top: 0;
     border-left: 2px solid var(--line);
     overflow-y: auto;
   }
-  .item-screen .trackbar { gap: 12px; }
-  .item-screen .transport { flex-wrap: wrap; }
-  .item-screen .scrub { order: 5; flex: 1 0 100%; }
-  .item-screen .time { margin-left: auto; }
-  .item-screen .speed-wrap { order: 6; flex: 1 0 100%; }
-  .item-screen .speed-btn { width: 100%; justify-content: center; }
-  .item-screen .speed-pop { left: 0; right: auto; bottom: auto; top: calc(100% + 10px); }
+  /* play + restart, time, scrubber and speed in a column; the volume slider runs down the right */
+  /* The player fills the sidebar's spare height so the volume slider can be tall. */
+  .item-screen .trackbar { flex: 1 1 auto; min-height: 0; }
+  .item-screen .transport {
+    flex: 1 1 auto;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 44px;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    grid-template-areas: "play restart vol" "time time vol" "scrub scrub vol" "speed speed vol" ". . vol";
+    gap: 6px 10px;
+    align-items: center;
+  }
+  .item-screen .play { grid-area: play; }
+  .item-screen .restart { grid-area: restart; width: 48px; height: 48px; }
+  .item-screen .time { grid-area: time; min-width: 0; text-align: left; font-size: 0.9rem; }
+  .item-screen .scrub { grid-area: scrub; min-width: 0; height: 40px; }
+  .item-screen .speed-wrap { grid-area: speed; }
+  .item-screen .speed-btn { width: 100%; justify-content: center; min-height: 48px; padding: 0 8px; font-size: 1.1rem; }
+  .item-screen .speed-pop { left: 0; right: auto; bottom: auto; top: calc(100% + 8px); grid-template-columns: repeat(3, 48px); gap: 8px; padding: 12px; }
+  .item-screen .speed-pop .chip, .item-screen .speed-pop .step { width: 48px; height: 48px; font-size: 1.05rem; }
+  .item-screen .vol.inline { grid-area: vol; align-self: stretch; }
+  .item-screen .vol.inline .vslider { flex: 1; height: auto; min-height: 150px; max-height: 380px; }
   .item-screen .star-rule { text-align: left; }
-  .item-screen .her-row { flex-direction: column; align-items: stretch; margin-top: auto; }
+  .item-screen .her-row { flex-direction: column; align-items: stretch; }
   .item-screen .learning-btn,
   .item-screen .earned,
   .item-screen .dad-star.big { justify-content: center; }
-  .item-screen .earned { font-size: 1.15rem; padding: 0 16px 0 12px; }
+  .item-screen .learning-btn, .item-screen .earned { font-size: 1.05rem; padding: 0 10px; }
 }

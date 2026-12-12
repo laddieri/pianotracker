@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useMediaQuery } from "../lib/hooks";
 
 const CHIPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
 const clampSpeed = (s: number) => Math.round(Math.min(1, Math.max(0.5, s)) * 20) / 20;
@@ -8,6 +9,9 @@ interface Props {
   loading: boolean;
   speed: number;
   onSpeed: (s: number) => void;
+  /** 0–1, shared by every song. */
+  volume: number;
+  onVolume: (v: number) => void;
 }
 
 function fmt(t: number) {
@@ -17,8 +21,8 @@ function fmt(t: number) {
   return `${m}:${s.toString().padStart(2, "0")}`;
 }
 
-/** Backing-track player: play/pause, restart, scrubber, and pitch-preserving speed chips. */
-export function TrackBar({ url, loading, speed, onSpeed }: Props) {
+/** Backing-track player: play/pause, restart, scrubber, pitch-preserving speed, and volume. */
+export function TrackBar({ url, loading, speed, onSpeed, volume, onVolume }: Props) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -35,6 +39,10 @@ export function TrackBar({ url, loading, speed, onSpeed }: Props) {
     a.defaultPlaybackRate = speed;
   };
   useEffect(applyRate, [speed, url]);
+  // Squared so the slider feels even: half-way sounds about half as loud.
+  useEffect(() => {
+    if (audio.current) audio.current.volume = volume * volume;
+  }, [volume, url]);
 
   useEffect(() => {
     setPlaying(false);
@@ -78,6 +86,7 @@ export function TrackBar({ url, loading, speed, onSpeed }: Props) {
         onLoadedMetadata={(e) => {
           setDur(e.currentTarget.duration);
           applyRate();
+          e.currentTarget.volume = volume * volume;
         }}
         onTimeUpdate={(e) => dragging === null && setTime(e.currentTarget.currentTime)}
         onPlay={() => setPlaying(true)}
@@ -126,6 +135,7 @@ export function TrackBar({ url, loading, speed, onSpeed }: Props) {
           {fmt(dragging ?? time)} / {fmt(dur)}
         </span>
         <SpeedPicker speed={speed} onSpeed={onSpeed} />
+        <VolumeControl volume={volume} onVolume={onVolume} />
       </div>
     </div>
   );
@@ -186,5 +196,107 @@ function SpeedPicker({ speed, onSpeed }: { speed: number; onSpeed: (s: number) =
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * Landscape: a tall slider in the sidebar. Portrait (no room in the bottom bar): a speaker
+ * button that pops the same slider up above it.
+ */
+function VolumeControl({ volume, onVolume }: { volume: number; onVolume: (v: number) => void }) {
+  const landscape = useMediaQuery("(orientation: landscape)");
+  const [open, setOpen] = useState(false);
+  const wrap = useRef<HTMLDivElement>(null);
+  const pct = Math.round(volume * 100);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => {
+      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", onDown);
+    return () => document.removeEventListener("pointerdown", onDown);
+  }, [open]);
+
+  if (landscape) {
+    return (
+      <div className="vol inline">
+        <VSlider value={volume} onChange={onVolume} />
+        <SpeakerIcon volume={volume} />
+      </div>
+    );
+  }
+  return (
+    <div className="vol-wrap" ref={wrap}>
+      <button className="vol-btn" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={`Volume ${pct}%`}>
+        <SpeakerIcon volume={volume} />
+      </button>
+      {open && (
+        <div className="vol-pop">
+          <VSlider value={volume} onChange={onVolume} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A big vertical slider (bottom = quiet, top = loud). Built by hand so it looks the same everywhere. */
+function VSlider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const track = useRef<HTMLDivElement>(null);
+  const dragging = useRef(false);
+  const fromY = (y: number) => {
+    const r = track.current!.getBoundingClientRect();
+    return Math.round(Math.min(1, Math.max(0, (r.bottom - y) / r.height)) * 100) / 100;
+  };
+  const pct = Math.round(value * 100);
+  return (
+    <div
+      className="vslider"
+      role="slider"
+      tabIndex={0}
+      aria-label="Volume"
+      aria-orientation="vertical"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={pct}
+      aria-valuetext={`${pct}%`}
+      onPointerDown={(e) => {
+        dragging.current = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+        onChange(fromY(e.clientY));
+      }}
+      onPointerMove={(e) => dragging.current && onChange(fromY(e.clientY))}
+      onPointerUp={() => (dragging.current = false)}
+      onPointerCancel={() => (dragging.current = false)}
+      onKeyDown={(e) => {
+        const step = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[e.key];
+        if (step !== undefined) onChange(Math.min(1, Math.max(0, Math.round((value + step) * 20) / 20)));
+        else if (e.key === "Home") onChange(0);
+        else if (e.key === "End") onChange(1);
+        else return;
+        e.preventDefault();
+      }}
+    >
+      <div className="vs-track" ref={track}>
+        <div className="vs-fill" style={{ height: `${pct}%` }} />
+        <div className="vs-thumb" style={{ bottom: `${pct}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function SpeakerIcon({ volume }: { volume: number }) {
+  return (
+    <svg className="speaker" viewBox="0 0 24 24" aria-hidden>
+      <path className="cone" d="M4 9h4l5-4v14l-5-4H4z" />
+      {volume === 0 ? (
+        <path d="M16.5 9.5l5 5M21.5 9.5l-5 5" />
+      ) : (
+        <>
+          <path d="M16 9.5a3.5 3.5 0 0 1 0 5" />
+          {volume > 0.5 && <path d="M18.5 7a7 7 0 0 1 0 10" />}
+        </>
+      )}
+    </svg>
   );
 }

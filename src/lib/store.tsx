@@ -9,6 +9,8 @@ interface Settings {
   warmupItemIds: string[];
   /** Go full screen (hiding Chrome's toolbar and Android's bars) on the first tap. */
   autoFullscreen: boolean;
+  /** Backing-track volume, 0–1. One setting for the whole app, not per song. */
+  volume: number;
 }
 
 interface AppState {
@@ -22,6 +24,7 @@ interface AppState {
   setWarmup(ids: string[]): Promise<void>;
   setMainBook(id: string): Promise<void>;
   setAutoFullscreen(on: boolean): Promise<void>;
+  setVolume(v: number): void;
   replaceProgress(records: ProgressRecord[]): Promise<void>;
   reloadBooks(): Promise<void>;
 }
@@ -36,7 +39,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     mainBookId: defaultMainBook()?.id ?? "",
     warmupItemIds: [],
     autoFullscreen: true,
+    volume: 1,
   });
+  const volumeSave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const progressRef = useRef(progress);
   progressRef.current = progress;
 
@@ -47,14 +52,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const [recs, main, warm, fs] = await Promise.all([
+      const [recs, main, warm, fs, vol] = await Promise.all([
         store.getAllProgress(),
         store.getSetting<string>("mainBookId"),
         store.getSetting<string[]>("warmupItemIds"),
         store.getSetting<boolean>("autoFullscreen"),
+        store.getSetting<number>("volume"),
       ]);
       setProgress(Object.fromEntries(recs.map((r) => [r.itemId, r])));
-      setSettings((s) => ({ mainBookId: main ?? s.mainBookId, warmupItemIds: warm ?? [], autoFullscreen: fs ?? true }));
+      setSettings((s) => ({ mainBookId: main ?? s.mainBookId, warmupItemIds: warm ?? [], autoFullscreen: fs ?? true, volume: vol ?? 1 }));
       await reloadBooks();
       setReady(true);
     })();
@@ -83,6 +89,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setSettings((s) => ({ ...s, autoFullscreen: on }));
         await store.setSetting("autoFullscreen", on);
         if (!on && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+      },
+      setVolume(v) {
+        const vol = Math.min(1, Math.max(0, v));
+        setSettings((s) => ({ ...s, volume: vol }));
+        // Dragging fires many changes; save once it settles.
+        clearTimeout(volumeSave.current);
+        volumeSave.current = setTimeout(() => void store.setSetting("volume", vol), 300);
       },
       async setMainBook(id) {
         setSettings((s) => ({ ...s, mainBookId: id }));

@@ -47,11 +47,13 @@ pick a single `.zip` holding the PDF and all the MP3s.
 - **Eleanor:** Home → **Keep going**, or tap any item. Tabs at the top switch books: the main
   book has Keep going and the warm-ups; the review book (Primer C) can be browsed in full. Tick **I'm learning it**. The **Speed**
   button opens a small picker (50–100, ± for 5% steps) that slows the backing track without changing
-  pitch; each song remembers its speed. The screen stays awake on the item screen. To move on, tap
-  **Next** (top right): on a two-page song it turns to the second page first, then goes on to the
-  next song. Swiping works too: left past the last page, right on the first page to go back one.
+  pitch; each song remembers its speed. Volume is one setting for every song: a tall slider in the
+  landscape sidebar, or the speaker button in portrait. The screen stays awake on the item screen.
+  To move on, tap **Next**: on a two-page song it turns to the second page first, then goes on to
+  the next song. **Last** is the reverse: back a page, then to the previous song's last page.
+  Swiping works too: left past the last page, right on the first page to go back one.
   Next follows book order (warm-up songs first, then on to where "Keep going" would go), and
-  Back always returns straight to Home.
+  The house button always returns straight to Home.
 - **Dad mode:** long-press the book title (Home) or the item title (item screen) and enter the
   4-digit PIN (set on first use). Star/unstar items, and in **Dad tools**: load a book, calibrate
   pages, set warm-up songs, export/import progress, remove a book's files, reset progress. Dad

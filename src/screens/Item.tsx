@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../lib/store";
 import { useDad } from "../lib/dad";
 import { defaultMainBook, findItem, getBook, shortTitle } from "../lib/books";
@@ -12,8 +12,15 @@ import { PageViewer, type PageViewerHandle } from "../components/PageViewer";
 import { TrackBar } from "../components/TrackBar";
 import { StatusIcon } from "../components/Icons";
 
+// Set when going back from a song's first page, so the previous song opens on its last page.
+let openAtEndId: string | null = null;
+
 export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fromWarmup?: boolean }) {
-  const { progress, bookStates, settings, setLearning, setStar, setSpeed } = useApp();
+  const { progress, bookStates, settings, setLearning, setStar, setSpeed, setVolume } = useApp();
+  const [startAtEnd] = useState(() => openAtEndId === itemId);
+  useEffect(() => {
+    if (openAtEndId === itemId) openAtEndId = null;
+  }, [itemId]);
   const dad = useDad();
   const ref = findItem(itemId);
   const [shownPage, setShownPage] = useState<number | null>(null);
@@ -40,8 +47,9 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
   const isPiece = item.type === "piece";
   const speed = rec?.lastSpeed ?? 1;
   const offset = bookStates[book.id]?.pdfPageOffset;
+  const onPage = shownPage ?? (startAtEnd ? item.pageEnd : item.page);
   const pageLabel =
-    item.pageEnd > item.page ? `p. ${shownPage ?? item.page} of ${item.page}–${item.pageEnd}` : `p. ${item.page}`;
+    item.pageEnd > item.page ? `p. ${onPage} of ${item.page}–${item.pageEnd}` : `p. ${item.page}`;
   const unitLabel = fromWarmup ? `Warm-up · ${unit.title}` : book.role === "review" ? `${shortTitle(book)} · ${unit.title}` : unit.title;
   const mainBook = getBook(settings.mainBookId) ?? defaultMainBook();
   // Opened from the Warm-up section: Next walks the warm-up list. Opened from a book: book order.
@@ -50,12 +58,22 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
   const open = (target: BookItem) =>
     fromWarmup && warmupIds.includes(target.id) ? replace("item", target.id, "warmup") : replace("item", target.id);
   const goNext = next ? () => open(next) : undefined;
-  const goPrev = prev ? () => open(prev) : undefined;
-  // One Next button: turns to the song's next page first, then moves on to the next item.
-  const morePages = (shownPage ?? item.page) < item.pageEnd;
+  const goPrev = prev
+    ? () => {
+        openAtEndId = prev.id;
+        open(prev);
+      }
+    : undefined;
+  // Next turns to the song's next page first, then moves on to the next item; Last is the reverse.
+  const morePages = onPage < item.pageEnd;
+  const earlierPages = onPage > item.page;
   const onNext = () => {
     if (viewer.current?.nextPage()) return;
     goNext?.();
+  };
+  const onLast = () => {
+    if (viewer.current?.prevPage()) return;
+    goPrev?.();
   };
 
   const herButton =
@@ -85,7 +103,7 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
       <header className="topbar">
         <button className="back" onClick={back} aria-label="Back">
           <svg viewBox="0 0 24 24" aria-hidden>
-            <path d="M15 5l-7 7 7 7" fill="none" />
+            <path d="M4 11.5L12 4l8 7.5M6.5 9.5V20h11V9.5" fill="none" />
           </svg>
         </button>
         <div className="tb-title" {...longPress}>
@@ -93,6 +111,14 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
           <span className="tb-unit">{unitLabel}</span>
         </div>
         <span className="tb-page">{pageLabel}</span>
+        {(earlierPages || prev) && (
+          <button className="last-btn" onClick={onLast} aria-label={earlierPages ? "Last page" : `Last: ${prev!.title}`}>
+            <svg viewBox="0 0 24 24" aria-hidden>
+              <path d="M15 5l-7 7 7 7" fill="none" />
+            </svg>
+            Last
+          </button>
+        )}
         {(morePages || next) && (
           <button className="next-btn" onClick={onNext} aria-label={morePages ? "Next page" : `Next: ${next!.title}`}>
             Next
@@ -113,13 +139,21 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
           onPageChange={setShownPage}
           onNextItem={goNext}
           onPrevItem={goPrev}
+          startAtEnd={startAtEnd}
         />
       </main>
 
       <footer className="bottom">
         {isPiece && (
           <>
-            <TrackBar url={track.url} loading={track.loading} speed={speed} onSpeed={(s) => setSpeed(item.id, s)} />
+            <TrackBar
+              url={track.url}
+              loading={track.loading}
+              speed={speed}
+              onSpeed={(s) => setSpeed(item.id, s)}
+              volume={settings.volume}
+              onVolume={setVolume}
+            />
             <p className="star-rule">⭐ To earn your star: play it with the backing track at 100% without stopping.</p>
           </>
         )}
