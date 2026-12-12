@@ -421,12 +421,20 @@ try {
   assert.ok(m0 <= 3, `little time so far, got ${m0}`);
   await page.locator(".unit", { hasText: "Unit 1" }).locator(".item-open", { hasText: "Far, Far Away" }).click();
   await page.locator(".pdf-page canvas").first().waitFor();
+  await page.getByRole("button", { name: "Play", exact: true }).waitFor(); // never locked for Dad
   await page.clock.runFor(2 * 60_000);
   assert.equal(await ringMinutes(), m0, "time in Dad mode doesn't count");
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.locator(".dad-bar").getByRole("button", { name: "Done" }).click();
   await page.locator(".unit", { hasText: "Unit 1" }).locator(".item-open", { hasText: "Far, Far Away" }).click();
   await page.locator(".pdf-page canvas").first().waitFor();
+  step("backing track locked until half the goal is practised");
+  await page.getByText(/The recording unlocks in \d+ minutes/).waitFor();
+  await page.getByRole("button", { name: "Play (locked)" }).click();
+  assert.equal(await page.evaluate(() => document.querySelector("audio").paused), true, "locked Play doesn't play");
+  assert.ok(await page.getByRole("button", { name: "Start again" }).isDisabled());
+  await page.locator(".lock-hint.nudge").waitFor();
+  await page.screenshot({ path: join(shots, "practice-locked.png") });
   await page.clock.runFor(2 * 60_000);
   const m2 = await ringMinutes();
   assert.ok(m2 >= m0 + 1 && m2 <= m0 + 3, `two minutes on the page count, ${m0} → ${m2}`);
@@ -435,6 +443,16 @@ try {
   const m3 = await ringMinutes();
   assert.ok(m3 >= m0 + 4 && m3 <= m0 + 6, `idle time stops counting, ${m0} → ${m3}`);
   const tapPage = () => page.mouse.click(400, 500);
+  for (let i = 0; i < 10 && (await page.getByRole("button", { name: "Play (locked)" }).count()); i++) {
+    await tapPage();
+    await page.clock.runFor(30_000);
+  }
+  const mu = await ringMinutes();
+  assert.ok(mu >= 7 && mu <= 8, `unlocks at half of 15 minutes, got ${mu}`);
+  await page.getByText("⭐ To earn your star").waitFor();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.waitForFunction(() => !document.querySelector("audio").paused);
+  await page.getByRole("button", { name: "Pause" }).click();
   // A minute at a time (tapping now and then, as she would), then 5 s steps so the banner is still up.
   const practiseUntilMet = async () => {
     for (let i = 0; i < 20 && (await ringMinutes()) < 14; i++) {
@@ -462,6 +480,18 @@ try {
   await page.getByRole("status", { name: "0 of 15 minutes today" }).waitFor();
   await page.locator(".unit", { hasText: "Unit 1" }).locator(".item-open", { hasText: "Brother John" }).click();
   await page.locator(".pdf-page canvas").first().waitFor();
+  await page.getByRole("button", { name: "Play (locked)" }).waitFor(); // locked again on a new day
+  await page.getByText("The recording unlocks in 8 minutes.").waitFor();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await longPress(page.locator(".book-title"));
+  await pin("1234");
+  await page.getByRole("button", { name: "Dad tools" }).click();
+  await page.getByLabel(/Lock the backing tracks/).uncheck();
+  await page.getByRole("button", { name: "Home" }).click();
+  await page.locator(".dad-bar").getByRole("button", { name: "Done" }).click();
+  await page.locator(".unit", { hasText: "Unit 1" }).locator(".item-open", { hasText: "Brother John" }).click();
+  await page.locator(".pdf-page canvas").first().waitFor();
+  await page.getByRole("button", { name: "Play", exact: true }).waitFor(); // Dad switched the lock off
   await practiseUntilMet();
   await page.locator(".goal-banner", { hasText: "2 days in a row" }).waitFor();
   await page.setViewportSize({ width: 1280, height: 800 });

@@ -6,6 +6,8 @@ import { addPractice, dayKey, mergeDays, metDayCount, streak, type PracticeDay, 
 /** No tap and no backing track for this long: she has probably wandered off, so stop counting. */
 export const IDLE_MS = 5 * 60 * 1000;
 const SAVE_EVERY_S = 15;
+/** Share of the daily goal she practises on her own before the backing tracks unlock. */
+export const UNLOCK_SHARE = 0.5;
 
 interface PracticeState {
   goalMinutes: number; // 0 = no goal
@@ -17,7 +19,12 @@ interface PracticeState {
   metDays: number;
   /** True for a few seconds after today's goal is reached, for the "Goal met!" banner. */
   justMet: boolean;
+  /** Dad's switch: keep the backing tracks locked until UNLOCK_SHARE of the goal is done. */
+  lockTracks: boolean;
+  /** Seconds still to practise today before the tracks unlock (0 = unlocked, or no lock). */
+  lockedForSeconds: number;
   setGoal(minutes: number): Promise<void>;
+  setLockTracks(on: boolean): Promise<void>;
   importDays(days: PracticeDay[]): Promise<void>;
 }
 
@@ -35,6 +42,7 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
   const [days, setDays] = useState<PracticeDays>({});
   const [today, setToday] = useState(dayKey());
   const [justMet, setJustMet] = useState(false);
+  const [lockTracks, setLockTracksState] = useState(true);
 
   const daysRef = useRef(days);
   const goalRef = useRef(goalMinutes);
@@ -63,7 +71,12 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const [list, goal] = await Promise.all([store.getAllPracticeDays(), store.getSetting<number>("practiceGoalMinutes")]);
+      const [list, goal, lock] = await Promise.all([
+        store.getAllPracticeDays(),
+        store.getSetting<number>("practiceGoalMinutes"),
+        store.getSetting<boolean>("lockTracksUntilHalf"),
+      ]);
+      setLockTracksState(lock ?? true);
       // Keep anything counted while loading.
       daysRef.current = mergeDays(Object.fromEntries(list.map((d) => [d.date, d])), Object.values(daysRef.current));
       setDays(daysRef.current);
@@ -121,16 +134,25 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
   );
 
   const todayDay = days[today];
+  const todaySeconds = todayDay?.seconds ?? 0;
+  const lockedForSeconds =
+    lockTracks && goalMinutes > 0 ? Math.max(0, Math.ceil(goalMinutes * 60 * UNLOCK_SHARE - todaySeconds)) : 0;
   const value = useMemo<PracticeState>(
     () => ({
       goalMinutes,
       today,
-      todaySeconds: todayDay?.seconds ?? 0,
+      todaySeconds,
       todayMet: !!todayDay?.met,
       days,
       streak: streak(days, today),
       metDays: metDayCount(days),
       justMet,
+      lockTracks,
+      lockedForSeconds,
+      async setLockTracks(on) {
+        setLockTracksState(on);
+        await store.setSetting("lockTracksUntilHalf", on);
+      },
       async setGoal(minutes) {
         const m = Math.max(0, Math.min(180, Math.round(minutes)));
         setGoalMinutes(m);
@@ -152,7 +174,7 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
       },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [goalMinutes, today, todayDay, days, justMet],
+    [goalMinutes, today, todayDay, days, justMet, lockTracks],
   );
 
   return (
@@ -175,4 +197,11 @@ export function usePracticeTime() {
     setActive(true);
     return () => setActive(false);
   }, [setActive]);
+}
+
+/** Seconds left before the backing tracks unlock for her today; 0 when they're playable (always in Dad mode). */
+export function useTrackLock(): number {
+  const p = usePractice();
+  const dad = useDad();
+  return dad.active ? 0 : p.lockedForSeconds;
 }

@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useMediaQuery } from "../lib/hooks";
+import { useTrackLock } from "../lib/practiceTimer";
+
+/** Fired when she taps the locked Play button, so the hint can wiggle. */
+const LOCKED_TAP = "pianotracker:locked-tap";
 
 const CHIPS = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
 const clampSpeed = (s: number) => Math.round(Math.min(1, Math.max(0.5, s)) * 20) / 20;
@@ -28,6 +32,13 @@ export function TrackBar({ url, loading, speed, onSpeed, volume, onVolume }: Pro
   const [time, setTime] = useState(0);
   const [dur, setDur] = useState(0);
   const [dragging, setDragging] = useState<number | null>(null);
+  const lockedFor = useTrackLock();
+  const locked = lockedFor > 0;
+
+  // Locked (e.g. Dad left Dad mode with a track playing): stop it.
+  useEffect(() => {
+    if (locked) audio.current?.pause();
+  }, [locked]);
 
   // Keep the pitch while changing tempo — the most important feature.
   const applyRate = () => {
@@ -53,6 +64,10 @@ export function TrackBar({ url, loading, speed, onSpeed, volume, onVolume }: Pro
   const toggle = async () => {
     const a = audio.current;
     if (!a) return;
+    if (locked) {
+      window.dispatchEvent(new Event(LOCKED_TAP));
+      return;
+    }
     if (a.paused) {
       applyRate();
       try {
@@ -64,7 +79,7 @@ export function TrackBar({ url, loading, speed, onSpeed, volume, onVolume }: Pro
   };
   const restart = async () => {
     const a = audio.current;
-    if (!a) return;
+    if (!a || locked) return;
     a.currentTime = 0;
     setTime(0);
     if (a.paused) {
@@ -94,8 +109,17 @@ export function TrackBar({ url, loading, speed, onSpeed, volume, onVolume }: Pro
         onEnded={() => setPlaying(false)}
       />
       <div className="transport">
-        <button className="play" onClick={toggle} aria-label={playing ? "Pause" : "Play"}>
-          {playing ? (
+        <button
+          className={locked ? "play locked" : "play"}
+          onClick={toggle}
+          aria-label={locked ? "Play (locked)" : playing ? "Pause" : "Play"}
+        >
+          {locked ? (
+            <svg viewBox="0 0 24 24" aria-hidden>
+              <rect x="5" y="11" width="14" height="10" rx="2" />
+              <path d="M8 11V8a4 4 0 0 1 8 0v3" fill="none" stroke="#fff" strokeWidth="2.4" />
+            </svg>
+          ) : playing ? (
             <svg viewBox="0 0 24 24" aria-hidden>
               <rect x="6" y="5" width="4" height="14" rx="1" />
               <rect x="14" y="5" width="4" height="14" rx="1" />
@@ -106,7 +130,7 @@ export function TrackBar({ url, loading, speed, onSpeed, volume, onVolume }: Pro
             </svg>
           )}
         </button>
-        <button className="restart" onClick={restart} aria-label="Start again">
+        <button className="restart" onClick={restart} aria-label="Start again" disabled={locked}>
           <svg viewBox="0 0 24 24" aria-hidden>
             <path d="M12 5V2L7 6l5 4V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z" />
           </svg>
@@ -298,5 +322,30 @@ function SpeakerIcon({ volume }: { volume: number }) {
         </>
       )}
     </svg>
+  );
+}
+
+/**
+ * The line under the player: the star rule, or, while the recording is still locked, how much
+ * longer she practises on her own first.
+ */
+export function TrackHint({ children }: { children: React.ReactNode }) {
+  const lockedFor = useTrackLock();
+  const [nudge, setNudge] = useState(0);
+  useEffect(() => {
+    const on = () => setNudge((n) => n + 1);
+    window.addEventListener(LOCKED_TAP, on);
+    return () => window.removeEventListener(LOCKED_TAP, on);
+  }, []);
+  if (lockedFor <= 0) return <>{children}</>;
+  const mins = Math.ceil(lockedFor / 60);
+  return (
+    <p key={nudge} className={nudge ? "star-rule lock-hint nudge" : "star-rule lock-hint"} role="status">
+      🔒 Practice on your own first! The recording unlocks in{" "}
+      <b>
+        {mins} {mins === 1 ? "minute" : "minutes"}
+      </b>
+      .
+    </p>
   );
 }

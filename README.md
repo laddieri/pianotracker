@@ -61,6 +61,9 @@ pick a single `.zip` holding the PDF and all the MP3s.
   playing. Each day's minutes are kept in IndexedDB (`practice` store, keyed by the tablet's local
   date); Dad tools shows the last 14 days, the number of days the goal was met and the current
   streak. Practice days are in the progress backup; "Reset progress" keeps them.
+  While a goal is set, the backing tracks stay locked each day until she has practised half of
+  it (Play shows a padlock and the line under the player says how long is left; the ring has a
+  mark at the halfway point). Never locked in Dad mode; Dad tools has a switch to turn it off.
 - **Dad mode:** long-press the book title (Home) or the item title (item screen) and enter the
   4-digit PIN (set on first use). Star/unstar items, and in **Dad tools**: load a book, calibrate
   pages, set warm-up songs, set the daily practice goal, export/import progress, remove a book's files, reset progress. Dad
