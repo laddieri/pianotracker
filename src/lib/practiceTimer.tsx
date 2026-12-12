@@ -1,7 +1,19 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as store from "./db";
 import { useDad } from "./dad";
-import { addPractice, dayKey, mergeDays, metDayCount, streak, type PracticeDay, type PracticeDays } from "./practice";
+import { useApp } from "./store";
+import { defaultMainBook, getBook } from "./books";
+import {
+  addListen,
+  addPractice,
+  dayKey,
+  mergeDays,
+  metDayCount,
+  oneListenItemIds,
+  streak,
+  type PracticeDay,
+  type PracticeDays,
+} from "./practice";
 
 /** No tap and no backing track for this long: she has probably wandered off, so stop counting. */
 export const IDLE_MS = 5 * 60 * 1000;
@@ -25,6 +37,10 @@ interface PracticeState {
   lockedForSeconds: number;
   setGoal(minutes: number): Promise<void>;
   setLockTracks(on: boolean): Promise<void>;
+  /** The song whose one listen is playing right now (not saved: leaving the song ends it). */
+  listeningId: string | null;
+  startListen(itemId: string): void;
+  endListen(itemId: string): void;
   importDays(days: PracticeDay[]): Promise<void>;
 }
 
@@ -43,6 +59,7 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
   const [today, setToday] = useState(dayKey());
   const [justMet, setJustMet] = useState(false);
   const [lockTracks, setLockTracksState] = useState(true);
+  const [listeningId, setListeningId] = useState<string | null>(null);
 
   const daysRef = useRef(days);
   const goalRef = useRef(goalMinutes);
@@ -133,6 +150,16 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  // Stable, so effects that depend on them (TrackBar's "leaving the song ends the listen") don't re-run every tick.
+  const startListen = useCallback((itemId: string) => {
+    const key = dayKey();
+    commit({ ...daysRef.current, [key]: addListen(daysRef.current[key], key, itemId, goalRef.current) }, key);
+    save();
+    setListeningId(itemId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const endListen = useCallback((itemId: string) => setListeningId((cur) => (cur === itemId ? null : cur)), []);
+
   const todayDay = days[today];
   const todaySeconds = todayDay?.seconds ?? 0;
   const lockedForSeconds =
@@ -149,6 +176,9 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
       justMet,
       lockTracks,
       lockedForSeconds,
+      listeningId,
+      startListen,
+      endListen,
       async setLockTracks(on) {
         setLockTracksState(on);
         await store.setSetting("lockTracksUntilHalf", on);
@@ -174,7 +204,7 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
       },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [goalMinutes, today, todayDay, days, justMet, lockTracks],
+    [goalMinutes, today, todayDay, days, justMet, lockTracks, listeningId],
   );
 
   return (
@@ -199,9 +229,27 @@ export function usePracticeTime() {
   }, [setActive]);
 }
 
-/** Seconds left before the backing tracks unlock for her today; 0 when they're playable (always in Dad mode). */
-export function useTrackLock(): number {
+export type TrackAccess =
+  /** Playable as much as she likes (half the goal done, no goal, lock off, or Dad mode). */
+  | { state: "open"; lockedFor: 0 }
+  /** Still locked, but this song (in the unit she's working on) has its one listen left today. */
+  | { state: "free"; lockedFor: number }
+  /** Her one listen for this song is playing (or paused) now. */
+  | { state: "listening"; lockedFor: number }
+  /** Locked until half the goal is done. `used`: this song's one listen is gone for today. */
+  | { state: "locked"; lockedFor: number; used: boolean };
+
+/** Whether she can play this song's backing track right now. */
+export function useTrackAccess(itemId: string): TrackAccess {
   const p = usePractice();
   const dad = useDad();
-  return dad.active ? 0 : p.lockedForSeconds;
+  const { progress, settings } = useApp();
+  const lockedFor = dad.active ? 0 : p.lockedForSeconds;
+  if (lockedFor <= 0) return { state: "open", lockedFor: 0 };
+  if (p.listeningId === itemId) return { state: "listening", lockedFor };
+  const main = getBook(settings.mainBookId) ?? defaultMainBook();
+  const eligible = oneListenItemIds(main, progress).has(itemId);
+  const used = !!p.days[p.today]?.listened?.includes(itemId);
+  if (eligible && !used) return { state: "free", lockedFor };
+  return { state: "locked", lockedFor, used: eligible && used };
 }

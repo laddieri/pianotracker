@@ -1,3 +1,6 @@
+import type { BookMap, BookUnit, ProgressMap } from "../types";
+import { isUnitComplete } from "./progress";
+
 /** One day of practice. Keyed by the tablet's local date, so "today" matches the kitchen clock. */
 export interface PracticeDay {
   date: string; // YYYY-MM-DD, local time
@@ -7,6 +10,8 @@ export interface PracticeDay {
   /** Once met, a day stays met, even if Dad raises the goal later. */
   met: boolean;
   updatedAt: string;
+  /** Songs she used her one listen on while the tracks were still locked (added later; may be missing). */
+  listened?: string[];
 }
 export type PracticeDays = Record<string, PracticeDay>;
 
@@ -33,7 +38,26 @@ export function addPractice(day: PracticeDay | undefined, date: string, seconds:
     goalMinutes,
     met: !!day?.met || (goalMinutes > 0 && total >= goalMinutes * 60),
     updatedAt: now.toISOString(),
+    ...(day?.listened ? { listened: day.listened } : {}),
   };
+}
+
+/** Record that she used today's one listen on a song. */
+export function addListen(day: PracticeDay | undefined, date: string, itemId: string, goalMinutes: number, now = new Date()): PracticeDay {
+  const d = addPractice(day, date, 0, goalMinutes, now);
+  const listened = d.listened ?? [];
+  return listened.includes(itemId) ? d : { ...d, listened: [...listened, itemId] };
+}
+
+/**
+ * The unit she's working on: the first in the book that still has core items without a star
+ * (the same rule as Home's "Done!" badge). Its songs get one listen a day before the tracks unlock.
+ */
+export function currentUnit(book: BookMap | undefined, progress: ProgressMap): BookUnit | undefined {
+  return book?.units.find((u) => !isUnitComplete(u, progress));
+}
+export function oneListenItemIds(book: BookMap | undefined, progress: ProgressMap): Set<string> {
+  return new Set((currentUnit(book, progress)?.items ?? []).filter((i) => i.track).map((i) => i.id));
 }
 
 /**
@@ -60,12 +84,15 @@ export function mergeDays(a: PracticeDays, incoming: PracticeDay[]): PracticeDay
   for (const d of incoming) {
     const cur = out[d.date];
     if (!cur) out[d.date] = d;
-    else
+    else {
+      const listened = [...new Set([...(cur.listened ?? []), ...(d.listened ?? [])])];
       out[d.date] = {
         ...(d.seconds > cur.seconds ? d : cur),
         seconds: Math.max(d.seconds, cur.seconds),
         met: cur.met || d.met,
+        ...(listened.length ? { listened } : {}),
       };
+    }
   }
   return out;
 }
@@ -80,7 +107,8 @@ export function isValidDay(x: unknown): x is PracticeDay {
     d.seconds >= 0 &&
     typeof d.goalMinutes === "number" &&
     typeof d.met === "boolean" &&
-    typeof d.updatedAt === "string"
+    typeof d.updatedAt === "string" &&
+    (d.listened === undefined || (Array.isArray(d.listened) && d.listened.every((x) => typeof x === "string")))
   );
 }
 

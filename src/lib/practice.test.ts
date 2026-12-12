@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addPractice, dayKey, mergeDays, metDayCount, streak, type PracticeDays } from "./practice";
+import { addDays, addListen, addPractice, dayKey, mergeDays, metDayCount, oneListenItemIds, streak, type PracticeDays } from "./practice";
+import { getBook } from "./books";
 
 const met = (date: string) => ({ date, seconds: 1200, goalMinutes: 20, met: true, updatedAt: "" });
 const short = (date: string) => ({ date, seconds: 60, goalMinutes: 20, met: false, updatedAt: "" });
@@ -36,5 +37,26 @@ describe("practice days", () => {
     expect(merged["2026-12-01"].met).toBe(true);
     expect(merged["2026-12-02"]).toMatchObject({ met: true, seconds: 1200 });
     expect(Object.keys(merged)).toHaveLength(3);
+  });
+});
+
+describe("one listen a day before the tracks unlock", () => {
+  const book = getBook("primer-d")!;
+  const star = (id: string) => ({ itemId: id, learning: false, starred: true, starredAt: "", updatedAt: "", updatedBy: "dad" as const });
+
+  it("offers the songs with tracks in the lowest unit that still has stars missing", () => {
+    const u1 = book.units[0];
+    expect([...oneListenItemIds(book, {})]).toEqual(u1.items.filter((i) => i.track).map((i) => i.id));
+    const allU1 = Object.fromEntries(u1.items.filter((i) => i.core).map((i) => [i.id, star(i.id)]));
+    expect([...oneListenItemIds(book, allU1)]).toEqual(book.units[1].items.filter((i) => i.track).map((i) => i.id));
+  });
+
+  it("remembers listened songs for the day, survives more practice time and merges", () => {
+    let d = addListen(undefined, "2026-12-12", "a", 20);
+    d = addPractice(d, "2026-12-12", 30, 20);
+    d = addListen(d, "2026-12-12", "a", 20);
+    expect(d.listened).toEqual(["a"]);
+    const merged = mergeDays({ "2026-12-12": d }, [{ ...d, listened: ["b"] }]);
+    expect(merged["2026-12-12"].listened).toEqual(["a", "b"]);
   });
 });

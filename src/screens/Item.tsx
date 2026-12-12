@@ -151,6 +151,7 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
         {isPiece && (
           <>
             <TrackBar
+              itemId={item.id}
               url={track.url}
               loading={track.loading}
               speed={speed}
@@ -158,7 +159,7 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
               volume={settings.volume}
               onVolume={setVolume}
             />
-            <TrackHint>
+            <TrackHint itemId={item.id}>
               <p className="star-rule">⭐ To earn your star: play it with the backing track at 100% without stopping.</p>
             </TrackHint>
           </>

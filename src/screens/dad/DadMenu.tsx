@@ -188,7 +188,8 @@ export function DadMenu() {
             <input type="checkbox" checked={practice.lockTracks} onChange={(e) => practice.setLockTracks(e.target.checked)} />
             <span>
               Lock the backing tracks until she has practiced half of the goal
-              {practice.goalMinutes > 0 && ` (${practice.goalMinutes / 2} min)`} each day
+              {practice.goalMinutes > 0 && ` (${practice.goalMinutes / 2} min)`} each day. Until then she gets one
+              listen a day of each song in the unit she's working on.
             </span>
           </label>
           <p>
