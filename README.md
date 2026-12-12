@@ -56,6 +56,15 @@ pick a single `.zip` holding the PDF and all the MP3s.
   Swiping works too: left past the last page, right on the first page to go back one.
   Next follows book order (warm-up songs first, then on to where "Keep going" would go), and
   the house button always returns straight to Home.
+- **Page turns with the recording:** on a two-page song, Dad marks where the page turns: in Dad
+  mode, play the track and tap **Turn to p. N here** at that spot (a bar or so early gives her
+  time to read ahead); **Clear** removes it. From then on the page follows the track: it turns
+  when the music reaches that point, at any speed (the mark is a position in the recording),
+  and goes back to page 1 on **Start again** or when she scrubs back. Between turns she can still
+  swipe by hand. Turn points are kept on the tablet (`pageTurns` setting, keyed by item ID; see
+  `src/lib/turns.ts`) and are in the progress backup, never in `books/*.json`.
+  While the track is playing, swipes and Next/Last only turn pages and never change song, so a
+  stray swipe can't stop the music mid-song; pause to move on.
 - **Bigger music:** the white margins around each page are trimmed away (on by default; Dad
   tools → Other to switch off). The printed area is found from a small render of each page
   (`src/lib/trim.ts`), and all pages of a song share one trim box so they show at the same size.

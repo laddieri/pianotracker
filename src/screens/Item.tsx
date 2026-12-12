@@ -9,16 +9,17 @@ import { back, go, replace } from "../lib/router";
 import { useLongPress, useStoredFileUrl, useWakeLock } from "../lib/hooks";
 import { statusOf } from "../lib/progress";
 import { PageViewer, type PageViewerHandle } from "../components/PageViewer";
-import { TrackBar, TrackHint } from "../components/TrackBar";
+import { TrackBar, TrackHint, fmt, type TrackBarHandle } from "../components/TrackBar";
 import { StatusIcon } from "../components/Icons";
 import { PracticeRing } from "../components/PracticeRing";
 import { usePracticeTime } from "../lib/practiceTimer";
+import { pageForTime, withTurn } from "../lib/turns";
 
 // Set when going back from a song's first page, so the previous song opens on its last page.
 let openAtEndId: string | null = null;
 
 export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fromWarmup?: boolean }) {
-  const { progress, bookStates, settings, setLearning, setStar, setSpeed, setVolume } = useApp();
+  const { progress, bookStates, settings, setLearning, setStar, setSpeed, setVolume, setPageTurns } = useApp();
   const [startAtEnd] = useState(() => openAtEndId === itemId);
   useEffect(() => {
     if (openAtEndId === itemId) openAtEndId = null;
@@ -27,6 +28,11 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
   const ref = findItem(itemId);
   const [shownPage, setShownPage] = useState<number | null>(null);
   const viewer = useRef<PageViewerHandle>(null);
+  const player = useRef<TrackBarHandle>(null);
+  const [playing, setPlaying] = useState(false);
+  // The page the track last put on screen, so turns happen only when the music crosses one:
+  // between turns she can still swipe by hand without the app pulling the page back.
+  const trackPage = useRef<number | null>(null);
   const longPress = useLongPress(() => !dad.active && dad.openPrompt());
   useWakeLock(true);
   usePracticeTime();
@@ -83,6 +89,30 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
     goPrev?.();
   };
 
+  // Page turns that follow the backing track (Dad marks them below).
+  const pageCount = item.pageEnd - item.page + 1;
+  const turns = pageCount > 1 ? settings.pageTurns[item.id] : undefined;
+  const followTrack = (t: number) => {
+    if (!turns) return;
+    const p = Math.min(pageForTime(turns, t), pageCount - 1);
+    if (p === trackPage.current) return;
+    trackPage.current = p;
+    viewer.current?.goToPage(p);
+  };
+  const shownIndex = onPage - item.page;
+  const markTurn = () => {
+    const t = player.current?.currentTime() ?? 0;
+    const next = withTurn(turns, shownIndex, t);
+    if (!next) return;
+    void setPageTurns(item.id, next);
+    trackPage.current = shownIndex + 1; // turn now, as it will for her
+    viewer.current?.goToPage(shownIndex + 1);
+  };
+  // Play-along: while the track plays, swipes and Next/Last only turn pages, never change song,
+  // so a stray swipe can't stop the music mid-song. Pause first to move on.
+  const songNext = playing ? undefined : goNext;
+  const songPrev = playing ? undefined : goPrev;
+
   const herButton =
     st === "starred" ? (
       <div className="earned" aria-label="Star earned">
@@ -118,7 +148,7 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
           <span className="tb-unit">{unitLabel}</span>
         </div>
         <span className="tb-page">{pageLabel}</span>
-        {(earlierPages || prev) && (
+        {(earlierPages || (prev && !playing)) && (
           <button className="last-btn" onClick={onLast} aria-label={earlierPages ? "Last page" : `Last: ${prev!.title}`}>
             <svg viewBox="0 0 24 24" aria-hidden>
               <path d="M15 5l-7 7 7 7" fill="none" />
@@ -126,7 +156,7 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
             Last
           </button>
         )}
-        {(morePages || next) && (
+        {(morePages || (next && !playing)) && (
           <button className="next-btn" onClick={onNext} aria-label={morePages ? "Next page" : `Next: ${next!.title}`}>
             Next
             <svg viewBox="0 0 24 24" aria-hidden>
@@ -144,8 +174,8 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
           pageStart={item.page}
           pageEnd={item.pageEnd}
           onPageChange={setShownPage}
-          onNextItem={goNext}
-          onPrevItem={goPrev}
+          onNextItem={songNext}
+          onPrevItem={songPrev}
           startAtEnd={startAtEnd}
           trim={settings.trimMargins}
         />
@@ -163,6 +193,9 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
               onSpeed={(s) => setSpeed(item.id, s)}
               volume={settings.volume}
               onVolume={setVolume}
+              onPosition={followTrack}
+              onPlayingChange={setPlaying}
+              ref={player}
             />
             <TrackHint itemId={item.id}>
               <p className="star-rule">⭐ To earn your star: play it with the backing track at 100% without stopping.</p>
@@ -173,6 +206,25 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
           {herButton}
           {dadButton}
         </div>
+        {dad.active && isPiece && pageCount > 1 && track.url && (
+          <div className="dad-turns">
+            {shownIndex < pageCount - 1 && (
+              <button className="dad-star" onClick={markTurn}>
+                Turn to p. {onPage + 1} here
+              </button>
+            )}
+            {turns ? (
+              <span className="turns-note">
+                Page {turns.length > 1 ? "turns" : "turn"} at {turns.map(fmt).join(", ")} ·{" "}
+                <button className="link" onClick={() => void setPageTurns(item.id, null)}>
+                  Clear
+                </button>
+              </span>
+            ) : (
+              <span className="turns-note">Play the track and tap where the page should turn.</span>
+            )}
+          </div>
+        )}
       </footer>
     </div>
   );

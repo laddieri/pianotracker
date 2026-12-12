@@ -25,11 +25,16 @@ export interface PageViewerHandle {
   nextPage(): boolean;
   /** Turn back a page if there is one. Returns false on the first page. */
   prevPage(): boolean;
+  /** Show page i (0-based) of the song, e.g. when the backing track reaches a page turn. */
+  goToPage(i: number): void;
 }
 
 const SWIPE_PX = 70;
 
-/** Shows printed pages pageStart..pageEnd. Swipe (or the item screen's Last/Next buttons) to turn. */
+/**
+ * Shows printed pages pageStart..pageEnd. Swipe (or the item screen's Last/Next buttons) to turn;
+ * the item screen also turns it to follow the backing track.
+ */
 export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, onNextItem, onPrevItem, startAtEnd, trim, ref }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null | undefined>(undefined);
   const pages = Array.from({ length: Math.max(1, pageEnd - pageStart + 1) }, (_, i) => pageStart + i);
@@ -94,6 +99,9 @@ export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, o
       if (index <= 0) return false;
       goTo(index - 1);
       return true;
+    },
+    goToPage(i) {
+      if (i !== index) goTo(i);
     },
   }));
 

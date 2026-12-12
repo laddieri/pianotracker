@@ -303,6 +303,61 @@ try {
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.locator(".keep-going").waitFor();
 
+  step("page turns follow the backing track; no song change while it plays");
+  const audioTime = () => page.evaluate(() => document.querySelector("audio").currentTime);
+  const showing = (n) =>
+    page.waitForFunction((i) => {
+      const s = document.querySelector(".strip");
+      return s && Math.abs(s.scrollLeft - i * s.clientWidth) < 2;
+    }, n); // really on page n, not just labelled so
+  await longPress(page.locator(".book-title"));
+  await pin("1234");
+  await page.getByText("Dad mode").waitFor();
+  await page.evaluate(() => (location.hash = "#/item/primer-d.u2.andy-armadillo"));
+  await page.locator(".tb-title h1", { hasText: "Andy Armadillo" }).waitFor();
+  await page.locator(".pdf-page canvas").first().waitFor();
+  await page.getByText("Play the track and tap where the page should turn.").waitFor();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.waitForFunction(() => document.querySelector("audio").currentTime > 1.5);
+  await page.getByRole("button", { name: "Turn to p. 19 here" }).click();
+  await page.getByText("p. 19 of 18–19").waitFor(); // turns as soon as Dad marks it
+  await page.getByText(/Page turn at 0:0\d/).waitFor();
+  await page.getByRole("button", { name: "Clear" }).click();
+  await page.getByText("Play the track and tap where the page should turn.").waitFor();
+  await page.getByRole("button", { name: "Last page" }).click();
+  await page.getByText("p. 18 of 18–19").waitFor();
+  await page.getByRole("button", { name: "Turn to p. 19 here" }).click();
+  await page.getByText("p. 19 of 18–19").waitFor();
+  await page.screenshot({ path: join(shots, "item-dad-turn.png") });
+  await page.getByRole("button", { name: "Start again" }).click(); // back to the start: back to page 1
+  await page.getByText("p. 18 of 18–19").waitFor();
+  await showing(0);
+  const restartedAt = await page.evaluate(() => document.querySelector("audio").currentTime);
+  assert.ok(restartedAt < 1, `restarted, at ${restartedAt}s`);
+  await page.getByText("p. 19 of 18–19").waitFor(); // the music reaches the turn
+  await showing(1);
+  assert.ok((await audioTime()) > 1.5, "turned when the track got there, not before");
+  assert.equal(await page.getByRole("button", { name: /^Next: / }).count(), 0, "no Next song while playing");
+  await swipe(650, 150); // last page: a stray swipe doesn't leave the song mid-play
+  assert.equal(await page.locator(".tb-title h1").innerText(), "Andy Armadillo");
+  assert.equal(await page.evaluate(() => document.querySelector("audio").paused), false, "still playing");
+  await page.evaluate(() => (document.querySelector("audio").currentTime = 0.2)); // scrub back
+  await page.getByText("p. 18 of 18–19").waitFor();
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await page.getByText("p. 19 of 18–19").waitFor();
+  await page.getByRole("button", { name: "Next: Twinkle, Twinkle Little Star" }).waitFor(); // paused: can move on
+  await page.reload(); // saved on the tablet, and it works for her (Dad mode is gone after a reload)
+  await page.locator(".pdf-page canvas").first().waitFor();
+  assert.equal(await page.locator(".dad-turns").count(), 0, "turn controls are Dad-only");
+  await page.getByText("p. 18 of 18–19").waitFor();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await page.getByText("p. 19 of 18–19").waitFor();
+  await showing(1);
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.evaluate(() => (location.hash = ""));
+  await page.locator(".keep-going").waitFor();
+
   step("Dad stars Unit 1's two songs → Done badge");
   await page.goto(URL);
   await longPress(page.locator(".book-title"));
@@ -335,6 +390,7 @@ try {
   await dl.saveAs(backupPath);
   const backup = JSON.parse(readFileSync(backupPath, "utf8"));
   assert.ok(backup.records.length >= 2);
+  assert.equal(backup.settings.pageTurns["primer-d.u2.andy-armadillo"]?.length, 1, "backup holds Dad's page turn");
   await page.getByRole("button", { name: "Reset progress…" }).click();
   const [dl2] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Back up & reset" }).click()]);
   await dl2.cancel();
