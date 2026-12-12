@@ -9,7 +9,7 @@ import { back, go, replace } from "../lib/router";
 import { useLongPress, useStoredFileUrl, useWakeLock } from "../lib/hooks";
 import { statusOf } from "../lib/progress";
 import { PageViewer, type PageViewerHandle } from "../components/PageViewer";
-import { TrackBar } from "../components/TrackBar";
+import { TrackBar, TrackHint } from "../components/TrackBar";
 import { StatusIcon } from "../components/Icons";
 import { PracticeRing } from "../components/PracticeRing";
 import { usePracticeTime } from "../lib/practiceTimer";
@@ -158,7 +158,9 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
               volume={settings.volume}
               onVolume={setVolume}
             />
-            <p className="star-rule">⭐ To earn your star: play it with the backing track at 100% without stopping.</p>
+            <TrackHint>
+              <p className="star-rule">⭐ To earn your star: play it with the backing track at 100% without stopping.</p>
+            </TrackHint>
           </>
         )}
         <div className="her-row">

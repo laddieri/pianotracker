@@ -1,4 +1,4 @@
-import { usePractice } from "../lib/practiceTimer";
+import { UNLOCK_SHARE, usePractice } from "../lib/practiceTimer";
 
 const R = 26;
 const C = 2 * Math.PI * R;
@@ -17,6 +17,16 @@ export function PracticeRing({ where }: { where: "item" | "home" }) {
         <svg viewBox="0 0 64 64" aria-hidden>
           <circle className="pr-bg" cx="32" cy="32" r={R} />
           <circle className="pr-fg" cx="32" cy="32" r={R} strokeDasharray={C} strokeDashoffset={C * (1 - frac)} />
+          {p.lockedForSeconds > 0 && (
+            // Where the recordings unlock (the svg is turned so 0% is at the top).
+            <line
+              className="pr-unlock"
+              x1={32 + Math.cos(2 * Math.PI * UNLOCK_SHARE) * (R - 6)}
+              y1={32 + Math.sin(2 * Math.PI * UNLOCK_SHARE) * (R - 6)}
+              x2={32 + Math.cos(2 * Math.PI * UNLOCK_SHARE) * (R + 6)}
+              y2={32 + Math.sin(2 * Math.PI * UNLOCK_SHARE) * (R + 6)}
+            />
+          )}
         </svg>
         <span className="pr-num">{p.todayMet ? "✓" : mins}</span>
       </div>

@@ -495,6 +495,21 @@ button:disabled { opacity: 0.45; cursor: default; }
   .last-btn, .next-btn { font-size: 0; gap: 0; padding: 0 12px; }
 }
 
+/* ---------- backing track locked until half the practice goal ---------- */
+.play.locked { background: #94a3b8; box-shadow: 0 4px 0 #64748b; }
+.play.locked svg { fill: #fff; }
+.restart:disabled { opacity: 0.4; }
+.lock-hint { color: #475569; }
+.lock-hint b { color: var(--navy); }
+.lock-hint.nudge { animation: nudge 0.45s ease-in-out; }
+@keyframes nudge {
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+.pr-unlock { stroke: var(--navy); stroke-width: 3; stroke-linecap: round; }
+
 /* ---------- daily practice ring ---------- */
 .practice-ring {
   display: flex;

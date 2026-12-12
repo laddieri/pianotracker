@@ -184,6 +184,13 @@ export function DadMenu() {
             Counts the time she has a song's page open (not in Dad mode). It pauses after 5 minutes with no tap and
             no backing track playing. Off hides the ring.
           </p>
+          <label className="check">
+            <input type="checkbox" checked={practice.lockTracks} onChange={(e) => practice.setLockTracks(e.target.checked)} />
+            <span>
+              Lock the backing tracks until she has practiced half of the goal
+              {practice.goalMinutes > 0 && ` (${practice.goalMinutes / 2} min)`} each day
+            </span>
+          </label>
           <p>
             Today: <b>{Math.floor(practice.todaySeconds / 60)} min</b>
             {practice.todayMet && " · goal met ✓"}
