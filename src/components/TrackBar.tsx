@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import { useMediaQuery } from "../lib/hooks";
 import { usePractice, useTrackAccess } from "../lib/practiceTimer";
 
@@ -17,9 +17,18 @@ interface Props {
   /** 0–1, shared by every song. */
   volume: number;
   onVolume: (v: number) => void;
+  /** Where the track is (seconds of track time): every frame while playing, and after a seek. */
+  onPosition?: (t: number) => void;
+  onPlayingChange?: (playing: boolean) => void;
+  ref?: Ref<TrackBarHandle>;
 }
 
-function fmt(t: number) {
+export interface TrackBarHandle {
+  /** The track's position right now, in seconds of track time. */
+  currentTime(): number;
+}
+
+export function fmt(t: number) {
   if (!isFinite(t) || t < 0) t = 0;
   const m = Math.floor(t / 60);
   const s = Math.floor(t % 60);
@@ -27,7 +36,7 @@ function fmt(t: number) {
 }
 
 /** Backing-track player: play/pause, restart, scrubber, pitch-preserving speed, and volume. */
-export function TrackBar({ itemId, url, loading, speed, onSpeed, volume, onVolume }: Props) {
+export function TrackBar({ itemId, url, loading, speed, onSpeed, volume, onVolume, onPosition, onPlayingChange, ref }: Props) {
   const audio = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
@@ -45,6 +54,24 @@ export function TrackBar({ itemId, url, loading, speed, onSpeed, volume, onVolum
   }, [locked]);
   // Leaving the song ends its one listen.
   useEffect(() => () => endListen(itemId), [itemId, endListen]);
+
+  useImperativeHandle(ref, () => ({ currentTime: () => audio.current?.currentTime ?? 0 }));
+  const position = useRef(onPosition);
+  position.current = onPosition;
+  const report = () => audio.current && position.current?.(audio.current.currentTime);
+  useEffect(() => onPlayingChange?.(playing), [playing, onPlayingChange]);
+  // Page turns follow the music, so check every frame while playing (timeupdate is only ~4 a second).
+  useEffect(() => {
+    if (!playing) return;
+    let frame = 0;
+    const tick = () => {
+      report();
+      frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing]);
 
   // Keep the pitch while changing tempo — the most important feature.
   const applyRate = () => {
@@ -111,6 +138,7 @@ export function TrackBar({ itemId, url, loading, speed, onSpeed, volume, onVolum
           e.currentTarget.volume = volume * volume;
         }}
         onTimeUpdate={(e) => dragging === null && setTime(e.currentTarget.currentTime)}
+        onSeeked={report}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => {
