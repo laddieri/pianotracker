@@ -183,6 +183,16 @@ try {
   await page.getByRole("button", { name: "Speed 75%" }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Faster" }).count(), 1, "popup stays open for −/+");
   await page.screenshot({ path: join(shots, "item-speed-popup.png") });
+  step("volume: speaker button pops up a slider; one setting for every song");
+  await page.getByRole("button", { name: "Volume 100%" }).click();
+  const vs = await page.getByRole("slider", { name: "Volume" }).boundingBox();
+  await page.mouse.click(vs.x + vs.width / 2, vs.y + vs.height / 2);
+  await page.getByRole("button", { name: "Volume 50%" }).waitFor();
+  await page.keyboard.press("ArrowDown");
+  await page.getByRole("button", { name: "Volume 45%" }).waitFor();
+  await page.screenshot({ path: join(shots, "item-volume-popup.png") });
+  const vol = await page.evaluate(() => document.querySelector("audio").volume);
+  assert.ok(Math.abs(vol - 0.45 * 0.45) < 0.01, `audio volume follows the slider, got ${vol}`);
   await page.getByRole("button", { name: "Play" }).click();
   await page.waitForTimeout(1200);
   const a = await page.evaluate(() => {
@@ -205,8 +215,16 @@ try {
   step("speed remembered per item");
   await page.goto(URL + "#/item/primer-d.u1.brother-john");
   await page.getByRole("button", { name: "Speed 100%" }).waitFor();
+  await page.getByRole("button", { name: "Volume 45%" }).waitFor(); // volume isn't per song
   await page.goto(URL + "#/item/primer-d.u1.far-far-away");
   await page.getByRole("button", { name: "Speed 75%" }).waitFor();
+  await page.reload();
+  await page.getByRole("button", { name: "Volume 45%" }).waitFor(); // and it's saved
+  await page.getByRole("button", { name: "Volume 45%" }).click();
+  await page.getByRole("slider", { name: "Volume" }).press("End");
+  await page.getByRole("button", { name: "Volume 100%" }).waitFor();
+  await page.mouse.click(5, 300); // tap elsewhere closes it
+  assert.equal(await page.getByRole("slider", { name: "Volume" }).count(), 0);
 
   step("Next (page, then song) and swipes move between items; Back still goes Home");
   await page.goto(URL);
@@ -230,8 +248,24 @@ try {
   await swipe(150, 650); // swipe right → previous item
   await page.locator(".tb-title h1", { hasText: "Rote piece" }).waitFor();
   await page.locator(".pdf-page canvas").first().waitFor();
-  await swipe(150, 650);
+  await swipe(150, 650); // back into a two-page song: it opens on its last page
   await page.locator(".tb-title h1", { hasText: "Brother John" }).waitFor();
+  await page.locator(".pdf-page canvas").first().waitFor();
+  await page.getByText("p. 13 of 12–13").waitFor();
+  step("Last turns back a page, then goes to the previous song's last page");
+  await page.getByRole("button", { name: "Last page" }).click();
+  await page.getByText("p. 12 of 12–13").waitFor();
+  await page.getByRole("button", { name: "Last: Far, Far Away" }).click();
+  await page.locator(".tb-title h1", { hasText: "Far, Far Away" }).waitFor();
+  await page.getByText("p. 11 of 10–11").waitFor();
+  await page.locator(".pdf-page canvas").first().waitFor();
+  await page.waitForFunction(() => {
+    const s = document.querySelector(".strip");
+    return s && Math.abs(s.scrollLeft - s.clientWidth) < 2;
+  }); // really showing page 11, not just labelled so
+  await page.getByRole("button", { name: "Next: Brother John" }).click(); // forward opens on page 1
+  await page.locator(".tb-title h1", { hasText: "Brother John" }).waitFor();
+  await page.getByText("p. 12 of 12–13").waitFor();
   await page.locator(".pdf-page canvas").first().waitFor();
   await swipe(650, 150); // two-page piece, on page 1: swipe turns the page, not the item
   await page.getByText("p. 13 of 12–13").waitFor();
@@ -306,6 +340,16 @@ try {
   const sideBox = await page.locator(".bottom").boundingBox();
   assert.ok(pageBox.height >= 780, `page should fill the height, got ${pageBox.height}px`);
   assert.ok(sideBox.x >= pageBox.x + pageBox.width, "controls sit beside the page, not under it");
+  assert.ok(sideBox.width <= 262, `sidebar is slim, got ${sideBox.width}px`);
+  const lvs = await page.getByRole("slider", { name: "Volume" }).boundingBox();
+  assert.ok(lvs && lvs.height >= 150 && lvs.x >= sideBox.x, "tall volume slider sits in the sidebar");
+  await page.mouse.click(lvs.x + lvs.width / 2, lvs.y + lvs.height * 0.75);
+  const lv = await page.getByRole("slider", { name: "Volume" }).getAttribute("aria-valuenow");
+  assert.ok(Number(lv) > 10 && Number(lv) < 40, `tapping low on the slider turns it down, got ${lv}`);
+  for (const name of [/^Last/, /^Next/]) {
+    const b = await page.getByRole("button", { name }).boundingBox();
+    assert.ok(b && b.x >= sideBox.x && b.y + b.height <= 800, `${name} in the sidebar`);
+  }
   await page.getByRole("button", { name: /^Speed / }).click();
   await page.screenshot({ path: join(shots, "item-landscape-speed.png") });
   for (const name of ["Play", "Start again", "50", "100", "Faster"]) {

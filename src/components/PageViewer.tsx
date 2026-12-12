@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { PdfPage } from "./PdfPage";
 import { loadBookPdf, pdfPageFor } from "../lib/pdf";
@@ -12,23 +12,28 @@ interface Props {
   /** Go to the next/previous item when swiping past the last/first page. */
   onNextItem?: () => void;
   onPrevItem?: () => void;
+  /** Open on the song's last page (when going back from the next song). */
+  startAtEnd?: boolean;
   ref?: Ref<PageViewerHandle>;
 }
 
 export interface PageViewerHandle {
   /** Turn to the next page if there is one. Returns false on the last page. */
   nextPage(): boolean;
+  /** Turn back a page if there is one. Returns false on the first page. */
+  prevPage(): boolean;
 }
 
 const SWIPE_PX = 70;
 
-/** Shows printed pages pageStart..pageEnd. Swipe (or the item screen's Next button) to turn. */
-export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, onNextItem, onPrevItem, ref }: Props) {
+/** Shows printed pages pageStart..pageEnd. Swipe (or the item screen's Last/Next buttons) to turn. */
+export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, onNextItem, onPrevItem, startAtEnd, ref }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null | undefined>(undefined);
-  const [index, setIndex] = useState(0);
+  const pages = Array.from({ length: Math.max(1, pageEnd - pageStart + 1) }, (_, i) => pageStart + i);
+  const firstIndex = startAtEnd ? pages.length - 1 : 0;
+  const [index, setIndex] = useState(firstIndex);
   const strip = useRef<HTMLDivElement>(null);
   const touch = useRef<{ x: number; y: number; index: number } | null>(null);
-  const pages = Array.from({ length: Math.max(1, pageEnd - pageStart + 1) }, (_, i) => pageStart + i);
 
   useEffect(() => {
     let alive = true;
@@ -46,10 +51,14 @@ export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, pageStart]);
 
-  useEffect(() => {
-    setIndex(0);
-    strip.current?.scrollTo({ left: 0 });
-  }, [pageStart, pageEnd]);
+  // Show the starting page as soon as the strip exists (it appears once the PDF has opened).
+  const hasStrip = !!doc;
+  useLayoutEffect(() => {
+    setIndex(firstIndex);
+    const el = strip.current;
+    if (el) el.scrollLeft = firstIndex * el.clientWidth;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageStart, pageEnd, hasStrip]);
 
   const goTo = (i: number) => {
     const el = strip.current;
@@ -61,6 +70,11 @@ export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, o
     nextPage() {
       if (index >= pages.length - 1) return false;
       goTo(index + 1);
+      return true;
+    },
+    prevPage() {
+      if (index <= 0) return false;
+      goTo(index - 1);
       return true;
     },
   }));
