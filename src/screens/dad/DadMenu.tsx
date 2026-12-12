@@ -34,7 +34,9 @@ export function DadMenu() {
   const warmTitles = app.settings.warmupItemIds.map((id) => findItem(id)?.item.title ?? id);
 
   const doExport = () =>
-    downloadExport(buildExport(app.progress, app.settings.warmupItemIds, practice.days, practice.goalMinutes, app.settings.pageTurns));
+    downloadExport(
+      buildExport(app.progress, app.settings.warmupItemIds, practice.days, practice.goalMinutes, app.settings.pageTurns, app.settings.handPositions),
+    );
 
   const onImportFile = async (f: File | undefined) => {
     dad.holdOpen(false);
@@ -61,6 +63,7 @@ export function DadMenu() {
     }
     // Page turns: replace takes the backup's; merge only adds songs this tablet hasn't marked.
     if (pending.pageTurns) await app.importPageTurns(pending.pageTurns, mode === "replace");
+    if (pending.handPositions) await app.importHandPositions(pending.handPositions, mode === "replace");
     setMsg(`Imported ${pending.records.length} records (${mode}).`);
     setPending(null);
   };

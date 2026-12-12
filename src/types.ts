@@ -78,6 +78,8 @@ export interface ProgressExport {
     practiceGoalMinutes?: number;
     /** itemId -> track times where its pages turn (added later). */
     pageTurns?: Record<string, number[]>;
+    /** itemId -> starting key of each finger (added later). */
+    handPositions?: Record<string, { lh: (number | null)[]; rh: (number | null)[] }>;
   };
   /** Daily practice time (added later; older backups don't have it). */
   practiceDays?: PracticeDay[];

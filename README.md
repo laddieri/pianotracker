@@ -65,6 +65,16 @@ pick a single `.zip` holding the PDF and all the MP3s.
   `src/lib/turns.ts`) and are in the progress backup, never in `books/*.json`.
   While the track is playing, swipes and Next/Last only turn pages and never change song, so a
   stray swipe can't stop the music mid-song; pause to move on.
+- **Hand position:** the **Hands** button in the player's controls opens a big keyboard (two
+  octaves or more, with middle C marked) showing a numbered dot where each finger starts:
+  left hand in blue, right hand in orange, 1 = thumb. Dad copies it from the little diagram in
+  the corner of the song's page: in Dad mode tap **Set hands**, pick a hand and finger, then tap
+  the key (fingers step 1, 2, 3… by themselves; tap a numbered key to take it off). **C
+  position**, **Middle C position** and **Same as** the last song with one are quick starts.
+  The app doesn't read the diagram from the PDF: the drawings vary too much to read reliably.
+  She only sees the button on songs Dad has set. Positions are kept on the tablet
+  (`handPositions` setting, keyed by item ID; see `src/lib/hands.ts`) and are in the progress
+  backup, never in `books/*.json`.
 - **Bigger music:** the white margins around each page are trimmed away (on by default; Dad
   tools → Other to switch off). The printed area is found from a small render of each page
   (`src/lib/trim.ts`), and all pages of a song share one trim box so they show at the same size.

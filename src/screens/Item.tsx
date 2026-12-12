@@ -12,6 +12,7 @@ import { PageViewer, type PageViewerHandle } from "../components/PageViewer";
 import { TrackBar, TrackHint, fmt, type TrackBarHandle } from "../components/TrackBar";
 import { StatusIcon } from "../components/Icons";
 import { PracticeRing } from "../components/PracticeRing";
+import { HandsButton } from "../components/Hands";
 import { usePracticeTime } from "../lib/practiceTimer";
 import { pageForTime, withTurn } from "../lib/turns";
 
@@ -19,7 +20,7 @@ import { pageForTime, withTurn } from "../lib/turns";
 let openAtEndId: string | null = null;
 
 export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fromWarmup?: boolean }) {
-  const { progress, bookStates, settings, setLearning, setStar, setSpeed, setVolume, setPageTurns } = useApp();
+  const { progress, bookStates, settings, setLearning, setStar, setSpeed, setVolume, setPageTurns, setHandPosition } = useApp();
   const [startAtEnd] = useState(() => openAtEndId === itemId);
   useEffect(() => {
     if (openAtEndId === itemId) openAtEndId = null;
@@ -108,6 +109,23 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
     trackPage.current = shownIndex + 1; // turn now, as it will for her
     viewer.current?.goToPage(shownIndex + 1);
   };
+  // Hand position: the Hands button opens a big keyboard; in Dad mode it's the editor.
+  const hands = settings.handPositions[item.id];
+  const bookItems = book.units.flatMap((u) => u.items);
+  const copyItem = bookItems
+    .slice(0, bookItems.findIndex((i) => i.id === item.id))
+    .reverse()
+    .find((i) => settings.handPositions[i.id]);
+  const handsButton = (
+    <HandsButton
+      itemId={item.id}
+      position={hands}
+      editable={dad.active}
+      onChange={(p) => void setHandPosition(item.id, p)}
+      copyFrom={copyItem && { title: copyItem.title, position: settings.handPositions[copyItem.id] }}
+    />
+  );
+
   // Play-along: while the track plays, swipes and Next/Last only turn pages, never change song,
   // so a stray swipe can't stop the music mid-song. Pause first to move on.
   const songNext = playing ? undefined : goNext;
@@ -195,6 +213,7 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
               onVolume={setVolume}
               onPosition={followTrack}
               onPlayingChange={setPlaying}
+              extra={handsButton}
               ref={player}
             />
             <TrackHint itemId={item.id}>

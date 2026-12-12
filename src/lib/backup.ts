@@ -2,6 +2,7 @@ import type { ProgressExport, ProgressMap, ProgressRecord } from "../types";
 import { isValidRecord } from "./progress";
 import { isValidDay, type PracticeDay, type PracticeDays } from "./practice";
 import { cleanTurns, type PageTurns } from "./turns";
+import { cleanHands, type HandPositions } from "./hands";
 
 export function buildExport(
   progress: ProgressMap,
@@ -9,6 +10,7 @@ export function buildExport(
   practiceDays: PracticeDays = {},
   practiceGoalMinutes = 0,
   pageTurns: PageTurns = {},
+  handPositions: HandPositions = {},
 ): ProgressExport {
   return {
     app: "pianotracker",
@@ -16,7 +18,7 @@ export function buildExport(
     version: 1,
     exportedAt: new Date().toISOString(),
     records: Object.values(progress),
-    settings: { warmupItemIds, practiceGoalMinutes, pageTurns },
+    settings: { warmupItemIds, practiceGoalMinutes, pageTurns, handPositions },
     practiceDays: Object.values(practiceDays),
   };
 }
@@ -40,6 +42,8 @@ export interface ParsedExport {
   practiceGoalMinutes?: number;
   /** Absent in backups made before page turns existed. */
   pageTurns?: PageTurns;
+  /** Absent in backups made before hand positions existed. */
+  handPositions?: HandPositions;
 }
 
 export function parseExport(text: string): ParsedExport {
@@ -57,5 +61,6 @@ export function parseExport(text: string): ParsedExport {
     practiceDays: days.filter(isValidDay),
     practiceGoalMinutes: typeof g === "number" && g >= 0 ? g : undefined,
     pageTurns: data?.settings?.pageTurns === undefined ? undefined : cleanTurns(data.settings.pageTurns),
+    handPositions: data?.settings?.handPositions === undefined ? undefined : cleanHands(data.settings.handPositions),
   };
 }

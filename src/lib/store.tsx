@@ -4,6 +4,7 @@ import * as store from "./db";
 import { applyLearning, applySpeed, applyStar } from "./progress";
 import { defaultCurrentBook } from "./books";
 import { cleanTurns, type PageTurns } from "./turns";
+import { cleanHands, isEmptyPosition, type HandPosition, type HandPositions } from "./hands";
 
 interface Settings {
   /** The book she's working through (Dad tools). Stored under the old key "mainBookId". */
@@ -17,6 +18,8 @@ interface Settings {
   trimMargins: boolean;
   /** Where each song's pages turn in its backing track (Dad marks them). */
   pageTurns: PageTurns;
+  /** Where her fingers start for each song (Dad enters them). */
+  handPositions: HandPositions;
 }
 
 interface AppState {
@@ -36,6 +39,10 @@ interface AppState {
   setPageTurns(itemId: string, turns: number[] | null): Promise<void>;
   /** Restore page turns from a backup; replace=false keeps this tablet's where both have one. */
   importPageTurns(turns: PageTurns, replace: boolean): Promise<void>;
+  /** Set (or with null or an empty position, clear) a song's hand position. */
+  setHandPosition(itemId: string, pos: HandPosition | null): Promise<void>;
+  /** Restore hand positions from a backup; replace=false keeps this tablet's where both have one. */
+  importHandPositions(hands: HandPositions, replace: boolean): Promise<void>;
   replaceProgress(records: ProgressRecord[]): Promise<void>;
   reloadBooks(): Promise<void>;
 }
@@ -53,6 +60,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     volume: 1,
     trimMargins: true,
     pageTurns: {},
+    handPositions: {},
   });
   const volumeSave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const progressRef = useRef(progress);
@@ -64,6 +72,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setSettings((s) => ({ ...s, pageTurns: next }));
     await store.setSetting("pageTurns", next);
   }, []);
+  const handsRef = useRef<HandPositions>({});
+  handsRef.current = settings.handPositions;
+  const saveHands = useCallback(async (next: HandPositions) => {
+    handsRef.current = next;
+    setSettings((s) => ({ ...s, handPositions: next }));
+    await store.setSetting("handPositions", next);
+  }, []);
 
   const reloadBooks = useCallback(async () => {
     const states = await store.getAllBookStates();
@@ -72,7 +87,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const [recs, main, warm, fs, vol, trim, turns] = await Promise.all([
+      const [recs, main, warm, fs, vol, trim, turns, hands] = await Promise.all([
         store.getAllProgress(),
         store.getSetting<string>("mainBookId"),
         store.getSetting<string[]>("warmupItemIds"),
@@ -80,9 +95,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         store.getSetting<number>("volume"),
         store.getSetting<boolean>("trimMargins"),
         store.getSetting<unknown>("pageTurns"),
+        store.getSetting<unknown>("handPositions"),
       ]);
       setProgress(Object.fromEntries(recs.map((r) => [r.itemId, r])));
-      setSettings((s) => ({ currentBookId: main ?? s.currentBookId, warmupItemIds: warm ?? [], autoFullscreen: fs ?? true, volume: vol ?? 1, trimMargins: trim ?? true, pageTurns: cleanTurns(turns) }));
+      setSettings((s) => ({ currentBookId: main ?? s.currentBookId, warmupItemIds: warm ?? [], autoFullscreen: fs ?? true, volume: vol ?? 1, trimMargins: trim ?? true, pageTurns: cleanTurns(turns), handPositions: cleanHands(hands) }));
       await reloadBooks();
       setReady(true);
     })();
@@ -124,6 +140,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const clean = cleanTurns(turns);
         await saveTurns(replace ? clean : { ...clean, ...turnsRef.current });
       },
+      async setHandPosition(itemId, pos) {
+        const { [itemId]: _old, ...rest } = handsRef.current;
+        await saveHands(pos && !isEmptyPosition(pos) ? { ...rest, [itemId]: pos } : rest);
+      },
+      async importHandPositions(hands, replace) {
+        const clean = cleanHands(hands);
+        await saveHands(replace ? clean : { ...clean, ...handsRef.current });
+      },
       setVolume(v) {
         const vol = Math.min(1, Math.max(0, v));
         setSettings((s) => ({ ...s, volume: vol }));
@@ -142,7 +166,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
       reloadBooks,
     }),
-    [ready, progress, bookStates, settings, write, reloadBooks, saveTurns],
+    [ready, progress, bookStates, settings, write, reloadBooks, saveTurns, saveHands],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
