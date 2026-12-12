@@ -1,6 +1,6 @@
 # Piano Practice App — Spec
 
-A tablet app for Eleanor (age 8) to practice piano at home from the **Supersonics Piano** method books. It puts each page of music, its backing track and her checklist on one screen. Adam (her dad) teaches one lesson a week and gives the final "I can play it!" sign-off. The rest of the week she practices alone for 20–30 minutes a day.
+A tablet app for a young beginner ("the student") to practice piano at home from the **Supersonics Piano** method books. It puts each page of music, its backing track and her checklist on one screen. Adam (her dad) teaches one lesson a week and gives the final "I can play it!" sign-off. The rest of the week she practices alone for 20–30 minutes a day.
 
 This is version 1. Section 10 describes version 2 (phone sync), which v1 must not block.
 
@@ -21,7 +21,7 @@ Do not build a practice log, streaks, rewards or a map in v1. Paper does those j
 ## 2. Device and platform
 
 - **Target:** Samsung Galaxy Tab A11+ (11"), Chrome on Android. The tablet sits on the piano's music stand. Assume portrait orientation, and support landscape without breaking.
-- Eleanor's profile is supervised with **Google Family Link**, so the app must work as an installed **PWA** (home-screen icon) opened in Chrome.
+- The student's tablet profile is supervised with **Google Family Link**, so the app must work as an installed **PWA** (home-screen icon) opened in Chrome.
 - **Offline-first:** once a book is loaded, everything works with no network.
 - **Suggested stack** (Claude Code may adjust with a reason): Vite + React + TypeScript, `pdfjs-dist` for rendering, `vite-plugin-pwa` for the service worker, and IndexedDB (via `idb` or Dexie) for files and progress.
 
@@ -73,7 +73,7 @@ Each book has a JSON map. Two are provided, in `books/primer-c.json` and `books/
 
 ## 5. Screens
 
-Eleanor uses every screen except Dad mode. Keep text short, touch targets at least 56 px, and the look friendly but calm: navy `#1E3A8A` and orange `#C2410C` on white, with rounded type (for example Fredoka for headings and Nunito for body text) to match the printed fridge pages.
+The student uses every screen except Dad mode. Keep text short, touch targets at least 56 px, and the look friendly but calm: navy `#1E3A8A` and orange `#C2410C` on white, with rounded type (for example Fredoka for headings and Nunito for body text) to match the printed fridge pages.
 
 ### 5.1 Home ("My Book")
 - The current main book's title and a list of units. Each unit shows its items as small icons: empty, learning (box ticked), or starred.
@@ -175,7 +175,7 @@ type ProgressRecord = {
   );
   ```
   Use row-level security scoped to `family_id`.
-- **Auth:** Adam signs in on his phone (magic link). The tablet is linked once with a device code or a long-lived token, so Eleanor never logs in.
+- **Auth:** Adam signs in on his phone (magic link). The tablet is linked once with a device code or a long-lived token, so the student never logs in.
 - **Dad view on the phone:** the same PWA in a "dad" layout. It shows the checklist only, with no PDFs or tracks (those stay on the tablet), and lets him star and unstar.
 - **Sync:** on app open, on regaining focus, and every few minutes while open. Use the conflict rule in section 8.
 - **Migration:** the first sync uploads the tablet's existing local progress.
