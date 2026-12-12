@@ -11,6 +11,8 @@ interface Settings {
   autoFullscreen: boolean;
   /** Backing-track volume, 0–1. One setting for the whole app, not per song. */
   volume: number;
+  /** Cut the white margins off the music pages so the notes are bigger. */
+  trimMargins: boolean;
 }
 
 interface AppState {
@@ -25,6 +27,7 @@ interface AppState {
   setMainBook(id: string): Promise<void>;
   setAutoFullscreen(on: boolean): Promise<void>;
   setVolume(v: number): void;
+  setTrimMargins(on: boolean): Promise<void>;
   replaceProgress(records: ProgressRecord[]): Promise<void>;
   reloadBooks(): Promise<void>;
 }
@@ -40,6 +43,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     warmupItemIds: [],
     autoFullscreen: true,
     volume: 1,
+    trimMargins: true,
   });
   const volumeSave = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const progressRef = useRef(progress);
@@ -52,15 +56,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const [recs, main, warm, fs, vol] = await Promise.all([
+      const [recs, main, warm, fs, vol, trim] = await Promise.all([
         store.getAllProgress(),
         store.getSetting<string>("mainBookId"),
         store.getSetting<string[]>("warmupItemIds"),
         store.getSetting<boolean>("autoFullscreen"),
         store.getSetting<number>("volume"),
+        store.getSetting<boolean>("trimMargins"),
       ]);
       setProgress(Object.fromEntries(recs.map((r) => [r.itemId, r])));
-      setSettings((s) => ({ mainBookId: main ?? s.mainBookId, warmupItemIds: warm ?? [], autoFullscreen: fs ?? true, volume: vol ?? 1 }));
+      setSettings((s) => ({ mainBookId: main ?? s.mainBookId, warmupItemIds: warm ?? [], autoFullscreen: fs ?? true, volume: vol ?? 1, trimMargins: trim ?? true }));
       await reloadBooks();
       setReady(true);
     })();
@@ -89,6 +94,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setSettings((s) => ({ ...s, autoFullscreen: on }));
         await store.setSetting("autoFullscreen", on);
         if (!on && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+      },
+      async setTrimMargins(on) {
+        setSettings((s) => ({ ...s, trimMargins: on }));
+        await store.setSetting("trimMargins", on);
       },
       setVolume(v) {
         const vol = Math.min(1, Math.max(0, v));

@@ -143,6 +143,7 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
           onNextItem={goNext}
           onPrevItem={goPrev}
           startAtEnd={startAtEnd}
+          trim={settings.trimMargins}
         />
         <PracticeRing where="item" />
       </main>

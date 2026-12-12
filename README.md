@@ -54,6 +54,9 @@ pick a single `.zip` holding the PDF and all the MP3s.
   Swiping works too: left past the last page, right on the first page to go back one.
   Next follows book order (warm-up songs first, then on to where "Keep going" would go), and
   the house button always returns straight to Home.
+- **Bigger music:** the white margins around each page are trimmed away (on by default; Dad
+  tools → Other to switch off). The printed area is found from a small render of each page
+  (`src/lib/trim.ts`), and all pages of a song share one trim box so they show at the same size.
 - **Daily practice goal:** set in Dad tools (off by default, 5-minute steps). A ring in the bottom
   corner (Home and song pages) fills as she practises and turns gold with **Goal met!** once she
   reaches it, with a banner at that moment. Time counts while a song's page is open and the app

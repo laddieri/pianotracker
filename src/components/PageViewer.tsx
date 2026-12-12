@@ -1,7 +1,8 @@
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { PdfPage } from "./PdfPage";
-import { loadBookPdf, pdfPageFor } from "../lib/pdf";
+import { loadBookPdf, pageContentBox, pdfPageFor } from "../lib/pdf";
+import { unionBoxes, type CropBox } from "../lib/trim";
 
 interface Props {
   bookId: string;
@@ -14,6 +15,8 @@ interface Props {
   onPrevItem?: () => void;
   /** Open on the song's last page (when going back from the next song). */
   startAtEnd?: boolean;
+  /** Trim the white margins around each page. */
+  trim?: boolean;
   ref?: Ref<PageViewerHandle>;
 }
 
@@ -27,7 +30,7 @@ export interface PageViewerHandle {
 const SWIPE_PX = 70;
 
 /** Shows printed pages pageStart..pageEnd. Swipe (or the item screen's Last/Next buttons) to turn. */
-export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, onNextItem, onPrevItem, startAtEnd, ref }: Props) {
+export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, onNextItem, onPrevItem, startAtEnd, trim, ref }: Props) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null | undefined>(undefined);
   const pages = Array.from({ length: Math.max(1, pageEnd - pageStart + 1) }, (_, i) => pageStart + i);
   const firstIndex = startAtEnd ? pages.length - 1 : 0;
@@ -50,6 +53,21 @@ export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, o
     onPageChange?.(pages[index]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, pageStart]);
+
+  // Trim: one box for all of this song's pages, so they're cut alike and shown at the same size.
+  // undefined = still working it out (pages wait, so they don't draw twice).
+  const [crop, setCrop] = useState<CropBox | null | undefined>(trim ? undefined : null);
+  useEffect(() => {
+    if (!trim) return setCrop(null);
+    if (!doc) return;
+    let alive = true;
+    const nums = pages.map((p) => pdfPageFor(p, offset)).filter((n) => n >= 1 && n <= doc.numPages);
+    Promise.all(nums.map((n) => pageContentBox(doc, n))).then((boxes) => alive && setCrop(unionBoxes(boxes)));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc, trim, pageStart, pageEnd, offset]);
 
   // Show the starting page as soon as the strip exists (it appears once the PDF has opened).
   const hasStrip = !!doc;
@@ -120,7 +138,9 @@ export function PageViewer({ bookId, offset, pageStart, pageEnd, onPageChange, o
       <div className="strip" ref={strip} onScroll={onScroll} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
         {pages.map((p) => (
           <div className="slide" key={p}>
-            <PdfPage doc={doc} pageNumber={pdfPageFor(p, offset)} label={`Page ${p}`} fit="auto" />
+            {crop !== undefined && (
+              <PdfPage doc={doc} pageNumber={pdfPageFor(p, offset)} label={`Page ${p}`} fit="auto" crop={crop} />
+            )}
           </div>
         ))}
       </div>
