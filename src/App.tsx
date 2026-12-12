@@ -31,7 +31,9 @@ function Routes() {
     if (route[1] === "warmup") return <Warmup />;
     return <DadMenu />;
   }
-  if (route[0] === "item" && route[1]) return <ItemScreen key={route[1]} itemId={route[1]} />;
+  if (route[0] === "item" && route[1])
+    return <ItemScreen key={route.join("/")} itemId={route[1]} fromWarmup={route[2] === "warmup"} />;
+  if (route[0] === "book" && route[1]) return <Home bookId={route[1]} />;
   if (route[0] === "celebrate") return <Celebrate />;
   return <Home />;
 }

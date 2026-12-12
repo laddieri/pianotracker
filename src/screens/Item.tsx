@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useApp } from "../lib/store";
 import { useDad } from "../lib/dad";
-import { defaultMainBook, findItem, getBook } from "../lib/books";
+import { defaultMainBook, findItem, getBook, shortTitle } from "../lib/books";
 import { neighbours } from "../lib/navigation";
+import type { BookItem } from "../types";
 import { trackKey } from "../lib/db";
 import { back, go, replace } from "../lib/router";
 import { useLongPress, useStoredFileUrl, useWakeLock } from "../lib/hooks";
@@ -11,7 +12,7 @@ import { PageViewer } from "../components/PageViewer";
 import { TrackBar } from "../components/TrackBar";
 import { StatusIcon } from "../components/Icons";
 
-export function ItemScreen({ itemId }: { itemId: string }) {
+export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fromWarmup?: boolean }) {
   const { progress, bookStates, settings, setLearning, setStar, setSpeed } = useApp();
   const dad = useDad();
   const ref = findItem(itemId);
@@ -40,11 +41,15 @@ export function ItemScreen({ itemId }: { itemId: string }) {
   const offset = bookStates[book.id]?.pdfPageOffset;
   const pageLabel =
     item.pageEnd > item.page ? `p. ${shownPage ?? item.page} of ${item.page}–${item.pageEnd}` : `p. ${item.page}`;
-  const unitLabel = book.role === "review" ? `Warm-up · ${unit.title}` : unit.title;
+  const unitLabel = fromWarmup ? `Warm-up · ${unit.title}` : book.role === "review" ? `${shortTitle(book)} · ${unit.title}` : unit.title;
   const mainBook = getBook(settings.mainBookId) ?? defaultMainBook();
-  const { prev, next } = neighbours(item.id, settings.warmupItemIds, mainBook, progress);
-  const goNext = next ? () => replace("item", next.id) : undefined;
-  const goPrev = prev ? () => replace("item", prev.id) : undefined;
+  // Opened from the Warm-up section: Next walks the warm-up list. Opened from a book: book order.
+  const warmupIds = fromWarmup ? settings.warmupItemIds : [];
+  const { prev, next } = neighbours(item.id, warmupIds, mainBook, progress);
+  const open = (target: BookItem) =>
+    fromWarmup && warmupIds.includes(target.id) ? replace("item", target.id, "warmup") : replace("item", target.id);
+  const goNext = next ? () => open(next) : undefined;
+  const goPrev = prev ? () => open(prev) : undefined;
 
   const herButton =
     st === "starred" ? (

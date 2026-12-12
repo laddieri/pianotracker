@@ -8,6 +8,9 @@ export const BOOKS: BookMap[] = Object.values(modules)
   .filter((b) => b && b.schemaVersion === 1)
   .sort((a, b) => a.title.localeCompare(b.title));
 
+/** "Supersonics Primer D" -> "Primer D" */
+export const shortTitle = (b: BookMap) => b.title.replace(/^Supersonics\s+/i, "");
+
 export function getBook(id: string): BookMap | undefined {
   return BOOKS.find((b) => b.id === id);
 }

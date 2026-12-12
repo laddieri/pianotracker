@@ -44,7 +44,8 @@ pick a single `.zip` holding the PDF and all the MP3s.
 
 ## Using it
 
-- **Eleanor:** Home → **Keep going**, or tap any item. Tick **I'm learning it**. Speed chips
+- **Eleanor:** Home → **Keep going**, or tap any item. Tabs at the top switch books: the main
+  book has Keep going and the warm-ups; the review book (Primer C) can be browsed in full. Tick **I'm learning it**. Speed chips
   (50–100, ± for 5% steps) slow the backing track without changing pitch; each song remembers its
   speed. The screen stays awake on the item screen. To move on, tap **Next** (top right), or swipe
   left / tap the right-edge tab past the last page; swipe right on the first page to go back one.
