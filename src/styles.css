@@ -1114,3 +1114,10 @@ button:disabled { opacity: 0.45; cursor: default; }
 .tip-ok { margin-top: 8px; min-height: var(--tap); padding: 0 28px; font-size: 1.2rem; }
 .tips-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
 .tips-row .ps-label { font-weight: 700; flex: 1; }
+.tip-list { margin-top: 8px; }
+.tip-list summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.tip-list ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.tip-list .check { margin: 0; padding: 8px 10px; gap: 10px; align-items: center; }
+.tip-list summary::-webkit-details-marker { display: none; }
+.tip-list summary::before { content: "▸"; color: var(--muted); width: 1em; }
+.tip-list[open] summary::before { content: "▾"; }

@@ -5,7 +5,7 @@ import { applyLearning, applySpeed, applyStar, mergeRecord, restamp, sameProgres
 import { defaultCurrentBook } from "./books";
 import { cleanTurns, type PageTurns } from "./turns";
 import { cleanHands, isEmptyPosition, type HandPosition, type HandPositions } from "./hands";
-import { DEFAULT_TIP_MINUTES, TIP_INTERVALS } from "./tips";
+import { DEFAULT_TIP_MINUTES, DEFAULT_TIPS_ON, TIP_INTERVALS, cleanTipsOn } from "./tips";
 
 interface Settings {
   /** The book she's working through (Dad tools). Stored under the old key "mainBookId". */
@@ -19,6 +19,8 @@ interface Settings {
   trimMargins: boolean;
   /** A technique tip every this many minutes of practice (the bell on song pages); 0 = off. */
   tipsEveryMinutes: number;
+  /** Which tips are on (IDs from src/lib/tips.ts), so she gets a few at a time. */
+  tipsOn: string[];
   /** Where each song's pages turn in its backing track (Dad marks them). */
   pageTurns: PageTurns;
   /** Where her fingers start for each song (Dad enters them). */
@@ -45,6 +47,7 @@ interface AppState {
   setMetronomeVolume(v: number): void;
   setTrimMargins(on: boolean): Promise<void>;
   setTipsEvery(minutes: number): Promise<void>;
+  setTipsOn(ids: string[]): Promise<void>;
   /** Set (or with null, clear) a song's page turns. */
   setPageTurns(itemId: string, turns: number[] | null): Promise<void>;
   /** Restore page turns from a backup; replace=false keeps this tablet's where both have one. */
@@ -80,6 +83,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     volume: 1,
     trimMargins: true,
     tipsEveryMinutes: DEFAULT_TIP_MINUTES,
+    tipsOn: DEFAULT_TIPS_ON,
     pageTurns: {},
     handPositions: {},
     metronomeBpm: 80,
@@ -112,7 +116,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const [recs, main, warm, fs, vol, trim, turns, hands, bpm, mvol, tips] = await Promise.all([
+      const [recs, main, warm, fs, vol, trim, turns, hands, bpm, mvol, tips, tipsOn] = await Promise.all([
         store.getAllProgress(),
         store.getSetting<string>("mainBookId"),
         store.getSetting<string[]>("warmupItemIds"),
@@ -124,10 +128,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         store.getSetting<number>("metronomeBpm"),
         store.getSetting<number>("metronomeVolume"),
         store.getSetting<number>("tipsEveryMinutes"),
+        store.getSetting<unknown>("tipsOn"),
       ]);
       progressRef.current = Object.fromEntries(recs.map((r) => [r.itemId, r]));
       setProgress(progressRef.current);
-      setSettings((s) => ({ currentBookId: main ?? s.currentBookId, warmupItemIds: warm ?? [], autoFullscreen: fs ?? true, volume: vol ?? 1, trimMargins: trim ?? true, pageTurns: cleanTurns(turns), handPositions: cleanHands(hands), metronomeBpm: typeof bpm === "number" && bpm >= 40 && bpm <= 208 ? bpm : 80, metronomeVolume: mvol ?? 0.8, tipsEveryMinutes: TIP_INTERVALS.includes(tips as number) ? (tips as number) : DEFAULT_TIP_MINUTES }));
+      setSettings((s) => ({ currentBookId: main ?? s.currentBookId, warmupItemIds: warm ?? [], autoFullscreen: fs ?? true, volume: vol ?? 1, trimMargins: trim ?? true, pageTurns: cleanTurns(turns), handPositions: cleanHands(hands), metronomeBpm: typeof bpm === "number" && bpm >= 40 && bpm <= 208 ? bpm : 80, metronomeVolume: mvol ?? 0.8, tipsEveryMinutes: TIP_INTERVALS.includes(tips as number) ? (tips as number) : DEFAULT_TIP_MINUTES, tipsOn: cleanTipsOn(tipsOn) ?? DEFAULT_TIPS_ON }));
       await reloadBooks();
       setReady(true);
     })();
@@ -161,6 +166,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       async setTipsEvery(minutes) {
         setSettings((s) => ({ ...s, tipsEveryMinutes: minutes }));
         await store.setSetting("tipsEveryMinutes", minutes);
+      },
+      async setTipsOn(ids) {
+        const clean = cleanTipsOn(ids) ?? [];
+        setSettings((s) => ({ ...s, tipsOn: clean }));
+        await store.setSetting("tipsOn", clean);
       },
       async setTrimMargins(on) {
         setSettings((s) => ({ ...s, trimMargins: on }));

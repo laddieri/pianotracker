@@ -10,7 +10,7 @@ import { buildExport, downloadExport, parseExport } from "../../lib/backup";
 import { mergeProgress } from "../../lib/progress";
 import { usePractice } from "../../lib/practiceTimer";
 import { addDays } from "../../lib/practice";
-import { MAX_WAITING, TIP_INTERVALS } from "../../lib/tips";
+import { TipChooser } from "../../components/TipChooser";
 import type { ParsedExport } from "../../lib/backup";
 import { SyncCard } from "../../components/SyncCard";
 
@@ -216,25 +216,7 @@ export function DadMenu() {
             {" · "}Goal met on <b>{practice.metDays}</b> {practice.metDays === 1 ? "day" : "days"}
             {practice.streak > 0 && <> · 🔥 {practice.streak} in a row</>}
           </p>
-          <div className="tips-row">
-            <span className="ps-label">🔔 Technique tips</span>
-            <div className="seg" role="group" aria-label="Technique tips">
-              {TIP_INTERVALS.map((m) => (
-                <button
-                  key={m}
-                  className={app.settings.tipsEveryMinutes === m ? "on" : ""}
-                  aria-pressed={app.settings.tipsEveryMinutes === m}
-                  onClick={() => app.setTipsEvery(m)}
-                >
-                  {m ? `${m} min` : "Off"}
-                </button>
-              ))}
-            </div>
-          </div>
-          <p className="muted">
-            A tip about technique (sitting up, curved fingers…) waits behind the bell on song pages after every few
-            minutes of practice. She opens them when she likes; at most {MAX_WAITING} wait at once.
-          </p>
+          <TipChooser />
           <ol className="practice-history" aria-label="Last 14 days">
             {Array.from({ length: 14 }, (_, i) => addDays(practice.today, i - 13)).map((key) => {
               const d = practice.days[key];

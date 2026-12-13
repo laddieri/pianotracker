@@ -24,12 +24,14 @@ export function TipsBell() {
   }, []);
 
   const every = settings.tipsEveryMinutes;
-  if (!every || !state) return null;
+  const on = settings.tipsOn;
+  if (!every || !on.length || !state) return null;
   const earned = tipsEarned(practice.todaySeconds, every);
   const waiting = tipsWaiting(state, practice.today, earned);
 
   const open = () => {
-    const r = openTip(stateRef.current, practice.today, earned);
+    const r = openTip(stateRef.current, practice.today, earned, on);
+    if (!r) return;
     if (r.fresh) {
       stateRef.current = r.state;
       setState(r.state);

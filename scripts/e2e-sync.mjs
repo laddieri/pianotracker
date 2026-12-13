@@ -215,7 +215,7 @@ try {
   for (let i = 0; i < 4; i++) await phone.getByRole("button", { name: "Longer goal" }).click();
   await phone.locator(".phone-settings .goal-value", { hasText: "20 min" }).waitFor();
   await tablet.getByRole("status", { name: /of 20 minutes today/ }).waitFor({ timeout: 6000 });
-  await phone.locator(".phone-settings input[type=checkbox]").uncheck();
+  await phone.getByLabel(/Lock the recordings/).uncheck();
   await tablet.waitForFunction(
     async () => {
       const db = await new Promise((ok) => (indexedDB.open("pianotracker").onsuccess = (e) => ok(e.target.result)));
@@ -226,6 +226,27 @@ try {
     null,
     { timeout: 6000, polling: 200 },
   );
+  // Technique tips: Dad turns one more on and picks every 3 minutes on the phone; the tablet follows.
+  const idbSetting = (page, key) =>
+    page.evaluate(async (k) => {
+      const db = await new Promise((ok) => (indexedDB.open("pianotracker").onsuccess = (e) => ok(e.target.result)));
+      const v = await new Promise((ok) => (db.transaction("settings").objectStore("settings").get(k).onsuccess = (e) => ok(e.target.result)));
+      db.close();
+      return v;
+    }, key);
+  const waitIdb = async (page, key, want) => {
+    for (let i = 0; i < 60; i++) {
+      if (JSON.stringify(await idbSetting(page, key)) === JSON.stringify(want)) return;
+      await page.waitForTimeout(100);
+    }
+    throw new Error(`${key} should be ${JSON.stringify(want)}, is ${JSON.stringify(await idbSetting(page, key))}`);
+  };
+  const phoneTips = phone.locator(".phone-settings .tip-chooser");
+  await phoneTips.getByText("Tips on: 3 of").waitFor();
+  await phoneTips.getByLabel(/Relax your shoulders/).check();
+  await phoneTips.getByRole("button", { name: "3 min" }).click();
+  await waitIdb(tablet, "tipsOn", ["sit-tall", "thumbs-up", "curved-fingers", "relax-shoulders"]);
+  await waitIdb(tablet, "tipsEveryMinutes", 3);
   await phone.screenshot({ path: join(shots, "sync-phone-settings.png"), fullPage: true });
   // Browsing another book's stars on the phone doesn't change hers.
   await phone.getByLabel("Book", { exact: true }).selectOption("primer-c");
@@ -238,6 +259,9 @@ try {
   await tablet.getByLabel("Current book").selectOption("primer-c");
   await tablet.getByRole("button", { name: "Shorter goal" }).click();
   await phone.locator(".phone-settings .goal-value", { hasText: "15 min" }).waitFor({ timeout: 6000 });
+  await tablet.locator(".tip-chooser").getByLabel(/Keep your thumbs up/).uncheck();
+  await phoneTips.getByText("Tips on: 3 of").waitFor({ timeout: 6000 });
+  if (await phoneTips.getByLabel(/Keep your thumbs up/).isChecked()) throw new Error("phone should follow the tablet's tips");
   if ((await herBook.inputValue()) !== "primer-c") throw new Error("phone should follow the tablet's book");
   await tablet.getByRole("button", { name: "Exit Dad mode" }).click();
   for (let i = 0; i < 3; i++) await phone.getByRole("button", { name: "Shorter goal" }).click(); // off again
