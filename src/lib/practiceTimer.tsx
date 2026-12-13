@@ -23,6 +23,8 @@ const SAVE_EVERY_S = 15;
 export const UNLOCK_SHARE = 0.5;
 
 interface PracticeState {
+  /** The goal and the lock switch have been read from storage. */
+  loaded: boolean;
   goalMinutes: number; // 0 = no goal
   today: string;
   todaySeconds: number;
@@ -64,6 +66,7 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
   const [justMet, setJustMet] = useState(false);
   const [lockTracks, setLockTracksState] = useState(true);
   const [listeningId, setListeningId] = useState<string | null>(null);
+  const [isLoaded, setLoaded] = useState(false);
 
   const daysRef = useRef(days);
   const goalRef = useRef(goalMinutes);
@@ -104,6 +107,7 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
       setDays(daysRef.current);
       setGoalMinutes(goal ?? 0);
       loaded.current = true;
+      setLoaded(true);
     })();
   }, []);
 
@@ -186,6 +190,7 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
       metDays: metDayCount(days),
       justMet,
       lockTracks,
+      loaded: isLoaded,
       lockedForSeconds,
       listeningId,
       startListen,
@@ -220,7 +225,7 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
       daysNow: () => daysRef.current,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [goalMinutes, today, todayDay, days, justMet, lockTracks, listeningId],
+    [goalMinutes, today, todayDay, days, justMet, lockTracks, listeningId, isLoaded],
   );
 
   return (

@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { useApp } from "../lib/store";
+import { usePractice } from "../lib/practiceTimer";
 import { useSync } from "../lib/syncProvider";
 import { BOOKS, currentBook, shortTitle } from "../lib/books";
 import { isUnitComplete, statusOf } from "../lib/progress";
@@ -32,6 +34,7 @@ export function PhoneHome() {
       </header>
 
       {tab === "practice" ? <PhonePractice /> : <StarList />}
+      {tab === "stars" && sync.device && <TabletSettings />}
       {/* Linking lives on the Stars tab: first thing when not linked, last thing when linked. */}
       {tab === "stars" && sync.device && <SyncCard showStatus={false} />}
     </div>
@@ -39,13 +42,15 @@ export function PhoneHome() {
 }
 
 /**
- * The checklist with star buttons. Which book shows is this phone's own choice (the tablet's
- * current book isn't synced yet); it starts on the same default as the tablet.
+ * The checklist with star buttons. It opens on her current book (synced from the tablet); the
+ * picker here only browses, so looking at another book's stars doesn't change hers.
  */
 function StarList() {
-  const { progress, settings, setStar, setCurrentBook } = useApp();
+  const { progress, settings, setStar } = useApp();
   const sync = useSync();
-  const book = currentBook(settings.currentBookId);
+  const [browsing, setBrowsing] = useState<string | null>(null);
+  const herBook = currentBook(settings.currentBookId);
+  const book = currentBook(browsing ?? settings.currentBookId);
 
   const toggle = (id: string, title: string, starred: boolean) => {
     if (starred && !window.confirm(`Take the star away from “${title}”?`)) return;
@@ -58,10 +63,11 @@ function StarList() {
 
       <label className="phone-book">
         <span>Book</span>
-        <select aria-label="Book" value={book?.id} onChange={(e) => setCurrentBook(e.target.value)}>
+        <select aria-label="Book" value={book?.id} onChange={(e) => setBrowsing(e.target.value)}>
           {BOOKS.map((b) => (
             <option key={b.id} value={b.id}>
               {shortTitle(b)}
+              {b.id === herBook?.id ? " (her book)" : ""}
             </option>
           ))}
         </select>
@@ -98,5 +104,54 @@ function StarList() {
         </section>
       ))}
     </>
+  );
+}
+
+/**
+ * The tablet settings Dad can change from here (part 3): her current book, the daily practice
+ * goal, and the track lock. They sync both ways; the newest change wins.
+ */
+function TabletSettings() {
+  const { settings, setCurrentBook } = useApp();
+  const practice = usePractice();
+  const goal = practice.goalMinutes;
+  return (
+    <section className="card phone-settings">
+      <h2>Her tablet</h2>
+      <label className="phone-book">
+        <span>Her book</span>
+        <select aria-label="Her book" value={settings.currentBookId} onChange={(e) => setCurrentBook(e.target.value)}>
+          {BOOKS.map((b) => (
+            <option key={b.id} value={b.id}>
+              {shortTitle(b)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="goal-row">
+        <span className="ps-label">Daily goal</span>
+        <button
+          className="btn goal-step"
+          aria-label="Shorter goal"
+          disabled={goal <= 0}
+          onClick={() => practice.setGoal(goal <= 5 ? 0 : goal - 5)}
+        >
+          −
+        </button>
+        <span className="goal-value" aria-live="polite">
+          {goal ? `${goal} min` : "Off"}
+        </span>
+        <button className="btn goal-step" aria-label="Longer goal" disabled={goal >= 120} onClick={() => practice.setGoal(goal + 5)}>
+          +
+        </button>
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={practice.lockTracks} onChange={(e) => practice.setLockTracks(e.target.checked)} />
+        <span>
+          Lock the recordings until she has practiced half the goal{goal > 0 && ` (${goal / 2} min)`}
+        </span>
+      </label>
+      <p className="muted">Changes reach the tablet within a few seconds when it's on.</p>
+    </section>
   );
 }

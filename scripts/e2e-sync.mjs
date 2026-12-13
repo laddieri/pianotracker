@@ -32,6 +32,40 @@ await new Promise((res, rej) => {
 
 const browser = await chromium.launch();
 const errors = [];
+// A stand-in for Supabase Realtime (Phoenix channels, protocol 2.0.0): replies to joins and
+// heartbeats, and passes each broadcast ("poke") to the other sockets on the same channel.
+const rt = { sockets: new Set(), pokes: 0 };
+function realtimeServer(ws) {
+  if (new globalThis.URL(ws.url()).searchParams.get("apikey") !== "sb_publishable_test") return ws.close();
+  const me = { ws, topics: new Set() };
+  rt.sockets.add(me);
+  ws.onMessage((m) => {
+    if (typeof m !== "string") {
+      // A user broadcast: [kind 3, joinRef len, ref len, topic len, event len, meta len, encoding, ...strings].
+      const b = Buffer.from(m);
+      if (b[0] !== 3) return;
+      const at = 7 + b[1] + b[2];
+      const topic = b.subarray(at, at + b[3]).toString();
+      const event = b.subarray(at + b[3], at + b[3] + b[4]).toString();
+      rt.pokes++;
+      for (const s of rt.sockets)
+        if (s !== me && s.topics.has(topic)) s.ws.send(JSON.stringify([null, null, topic, "broadcast", { type: "broadcast", event, payload: {} }]));
+      return;
+    }
+    const [joinRef, ref, topic, event] = JSON.parse(m);
+    const reply = (response = {}) => ws.send(JSON.stringify([joinRef, ref, topic, "phx_reply", { status: "ok", response }]));
+    if (event === "phx_join") {
+      me.topics.add(topic);
+      reply({ postgres_changes: [] });
+    } else if (event === "phx_leave") {
+      me.topics.delete(topic);
+      reply();
+    } else reply(); // heartbeat, access_token
+  });
+  ws.onClose(() => rt.sockets.delete(me));
+}
+/** Sockets listening on a family channel right now. */
+const listening = () => [...rt.sockets].filter((s) => [...s.topics].some((t) => t.startsWith("realtime:pianotracker-"))).length;
 let offline = false;
 const calls = [];
 async function device(viewport) {
@@ -46,6 +80,7 @@ async function device(viewport) {
     const { status, body } = await backend.rpc(name, req.postDataJSON() ?? {});
     await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
   });
+  await ctx.routeWebSocket(/^wss:\/\/sync\.test\/realtime\//, realtimeServer);
   const page = await ctx.newPage();
   page.setDefaultTimeout(15000);
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -157,6 +192,57 @@ try {
   await phone.reload();
   await phone.getByRole("button", { name: "⭐ Stars", pressed: true }).waitFor();
   await row(phone, song1).getByRole("button", { name: `Unstar ${song1}` }).waitFor();
+
+  step("instant: a star on the phone shows on the tablet within seconds, no refocus");
+  await tablet.goto(URL);
+  await row(tablet, song1).locator(".ic.star").waitFor();
+  for (let i = 0; i < 100 && listening() < 2; i++) await tablet.waitForTimeout(100);
+  if (listening() < 2) throw new Error(`both devices should listen for pokes, got ${listening()}`);
+  const pokesBefore = rt.pokes;
+  await row(phone, song3).getByRole("button", { name: `Star ${song3}` }).click();
+  await row(tablet, song3).locator(".ic.star").waitFor({ timeout: 6000 }); // the regular sync is a minute away
+  if (rt.pokes <= pokesBefore) throw new Error("the phone should have poked");
+  await row(phone, song3).getByRole("button", { name: `Unstar ${song3}` }).click(); // and an unstar, the same
+  await row(tablet, song3).locator(".ic.learning").waitFor({ timeout: 6000 });
+
+  step("settings from the phone: her book, the goal and the lock reach the tablet; the tablet's reach the phone");
+  const herBook = phone.getByLabel("Her book");
+  await phone.locator(".phone-settings").scrollIntoViewIfNeeded();
+  if ((await herBook.inputValue()) !== "primer-c") throw new Error("phone should show the tablet's book");
+  await phone.locator(".phone-settings .goal-value", { hasText: "Off" }).waitFor();
+  await herBook.selectOption("primer-d");
+  await tablet.locator(".book-title", { hasText: "Primer D" }).waitFor({ timeout: 6000 });
+  for (let i = 0; i < 4; i++) await phone.getByRole("button", { name: "Longer goal" }).click();
+  await phone.locator(".phone-settings .goal-value", { hasText: "20 min" }).waitFor();
+  await tablet.getByRole("status", { name: /of 20 minutes today/ }).waitFor({ timeout: 6000 });
+  await phone.locator(".phone-settings input[type=checkbox]").uncheck();
+  await tablet.waitForFunction(
+    async () => {
+      const db = await new Promise((ok) => (indexedDB.open("pianotracker").onsuccess = (e) => ok(e.target.result)));
+      const v = await new Promise((ok) => (db.transaction("settings").objectStore("settings").get("lockTracksUntilHalf").onsuccess = (e) => ok(e.target.result)));
+      db.close();
+      return v === false;
+    },
+    null,
+    { timeout: 6000, polling: 200 },
+  );
+  await phone.screenshot({ path: join(shots, "sync-phone-settings.png"), fullPage: true });
+  // Browsing another book's stars on the phone doesn't change hers.
+  await phone.getByLabel("Book", { exact: true }).selectOption("primer-c");
+  await row(phone, song1).waitFor();
+  if ((await herBook.inputValue()) !== "primer-d") throw new Error("browsing shouldn't change her book");
+  // And back the other way: Dad tools on the tablet.
+  await longPress(tablet, tablet.locator(".book-title"));
+  await pin(tablet, "1234");
+  await tablet.getByRole("button", { name: "Dad tools" }).click();
+  await tablet.getByLabel("Current book").selectOption("primer-c");
+  await tablet.getByRole("button", { name: "Shorter goal" }).click();
+  await phone.locator(".phone-settings .goal-value", { hasText: "15 min" }).waitFor({ timeout: 6000 });
+  if ((await herBook.inputValue()) !== "primer-c") throw new Error("phone should follow the tablet's book");
+  await tablet.getByRole("button", { name: "Exit Dad mode" }).click();
+  for (let i = 0; i < 3; i++) await phone.getByRole("button", { name: "Shorter goal" }).click(); // off again
+  await tablet.getByRole("status", { name: /minutes today/ }).waitFor({ state: "detached", timeout: 6000 });
+  await tablet.locator(".book-title", { hasText: "Primer C" }).waitFor();
 
   step("practice on the tablet, per song → the phone's Practice tab");
   // Fake timers that still run in real time; runFor() jumps ahead, firing the app's 1 s ticks.

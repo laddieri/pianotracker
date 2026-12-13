@@ -45,14 +45,16 @@ pick a single `.zip` holding the PDF and all the MP3s.
 
 ## Phone sync (Dad stars from his phone)
 
-Dad can give and take away stars from his phone, and the tablet picks them up, and he can see
-her practice habits there. Synced: stars, "I'm learning it" ticks, and practice time (minutes
-per day, the goal that day, whether it was met, and minutes per song). Book files, speeds, page
-turns, hand positions and settings stay on the tablet. Without a backend in the build, none of this shows and the app works as
+Dad can give and take away stars from his phone, and the tablet picks them up within seconds,
+and he can see her practice habits there and change a few of the tablet's settings. Synced:
+stars, "I'm learning it" ticks, practice time (minutes per day, the goal that day, whether it was
+met, and minutes per song), and three settings: her current book, the daily practice goal, and
+the "lock the recordings until half the goal" switch. Book files, speeds, page turns, hand
+positions and every other setting stay on the tablet. Without a backend in the build, none of this shows and the app works as
 before.
 
 **Backend, once:** a free [Supabase](https://supabase.com) project. Run
-`supabase/migrations/20261213000000_phone_sync.sql` in it (SQL editor, or `supabase db push`), then
+each file in `supabase/migrations/`, in name order, in it (SQL editor, or `supabase db push`), then
 in the GitHub repo set two Actions **variables** (Settings → Secrets and variables → Actions →
 Variables): `SUPABASE_URL` (`https://<ref>.supabase.co`) and `SUPABASE_PUBLISHABLE_KEY`
 (`sb_publishable_…`). Both are public by design; the database only answers through four functions
@@ -69,7 +71,8 @@ app keeps working offline, and syncs again once it's resumed in the Supabase das
    phone** and type the code. From then on the phone opens straight to its two tabs, and shows
    no music:
    - **⭐ Stars:** units and songs with ☆ Star / ★ Starred (taking a star away asks first), the
-     book picker, and Phone sync.
+     book picker (it opens on her book; picking another only browses), **Her tablet** (her
+     book, the daily goal, the recordings lock), and Phone sync.
    - **⏱ Practice:** today, the last 7 days and the goal streak (or the daily average when no
      goal is set); a 4-week calendar shaded by minutes, with a ✓ on goal days; tap a day for its
      minutes per song; and minutes per song over 7 days or 4 weeks. Read-only.
@@ -77,9 +80,19 @@ app keeps working offline, and syncs again once it's resumed in the Supabase das
    keep their own copy and stop syncing.
 
 **When it syncs:** when the app opens or comes back on screen, when it's back online, every
-minute while it's on screen, 1.5 s after a tick or star, and as it goes to the background
-(practice first, sent with `keepalive` so it finishes after the app is gone). Changes made
-offline are kept and sent later.
+minute while it's on screen, 1.5 s after a tick, star or setting change, and as it goes to the
+background (practice first, sent with `keepalive` so it finishes after the app is gone). Changes
+made offline are kept and sent later.
+
+**Instant updates:** while the app is on screen, each linked device listens on its family's
+[Supabase Realtime](https://supabase.com/docs/guides/realtime/broadcast) broadcast channel
+(`src/lib/realtime.ts`; the client library is only loaded once linked). After a device sends a
+change it posts a "poke" there, and the family's other open devices sync within a second or two
+instead of within the minute. A poke carries no data; everything still goes through the
+token-checked functions. The channel name is a random secret per family that only
+`sync_settings` hands out, so only linked devices know it. This needs Realtime's public
+channels, which new Supabase projects allow by default (Project Settings → Realtime: "Allow
+public access" on). Without Realtime, or offline, the regular syncs still run.
 
 **How it works:** no accounts or email. Linking gives each device a long random token, kept in
 its IndexedDB (`syncDevice` setting) and stored only as a hash on the server. The tables are in a
@@ -94,8 +107,12 @@ everything" count as new changes, so they reach the phone too instead of being s
 Practice days go through `sync_practice` (migration `20261213100000_practice_sync.sql`): time
 only grows, so the longer time, a met goal and each song's longer time win, and nothing can
 lose practice. The tablet sends days holding more than the server is known to have
-(`practiceSnapshot`); every device gets the family's last 400 days back. The family count is
-capped at 10 so the public key can't fill the database.
+(`practiceSnapshot`); every device gets the family's last 400 days back. Settings go through
+`sync_settings` (migration `20261213200000_settings_sync.sql`): only the three settings above,
+each checked for type and range, and the newer change wins. Each device notes when it last
+changed each one (`settingsTimes`); a tablet's settings from before sync go up as changed at the
+epoch, so they seed the server but lose to any real change, and a phone never sends its untouched
+defaults. The family count is capped at 10 so the public key can't fill the database.
 
 **Tests:** `src/lib/sync.test.ts` and `npm run e2e:sync` run the real migration in
 [PGlite](https://pglite.dev) (`scripts/pglite-backend.mjs`), called the way Supabase's REST API
