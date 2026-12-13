@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { useSync } from "../lib/syncProvider";
 import { useApp } from "../lib/store";
 import { useDad } from "../lib/dad";
 import { currentBook, findItem, getBook, otherBooks, shortTitle } from "../lib/books";
@@ -44,6 +45,16 @@ export function Home({ bookId }: { bookId?: string }) {
   const main = currentBook(settings.currentBookId);
   const book = (bookId && getBook(bookId)) || main;
   const longPress = useLongPress(() => !dad.active && dad.openPrompt());
+  const sync = useSync();
+  // "Setting up your phone?": once the PIN is in, go on to Dad tools, where Phone sync is.
+  const toDadTools = useRef(false);
+  useEffect(() => {
+    if (dad.active && toDadTools.current) {
+      toDadTools.current = false;
+      go("dad");
+    }
+    if (!dad.promptOpen && !dad.active) toDadTools.current = false;
+  }, [dad.active, dad.promptOpen]);
 
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -108,6 +119,20 @@ export function Home({ bookId }: { bookId?: string }) {
       {!loaded && (
         <div className="notice">
           This book isn't on this tablet yet. <b>Ask Dad to load it.</b>
+          {sync.configured && !sync.device && (
+            <button
+              className="link-btn"
+              onClick={() => {
+                if (dad.active) go("dad");
+                else {
+                  toDadTools.current = true;
+                  dad.openPrompt();
+                }
+              }}
+            >
+              Setting up Dad's phone? Dad tools →
+            </button>
+          )}
         </div>
       )}
 

@@ -12,6 +12,7 @@ test-fixtures/
 # Build / tooling
 node_modules/
 dist/
+dist-sync/
 dev-dist/
 coverage/
 playwright-report/

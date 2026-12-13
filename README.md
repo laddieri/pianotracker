@@ -27,7 +27,8 @@ npm run build        # type-check + production build to dist/
   write them somewhere else.
 - `npm run build && npm run e2e` runs a headless walk through the v1 acceptance checklist
   (import, auto-match, calibration, warm-up, learning/star rules, unit "Done!", speed + pitch,
-  persistence, export/reset/import, offline, landscape) against those fixtures.
+  persistence, export/reset/import, offline, landscape) against those fixtures, then
+  `npm run e2e:sync`: a tablet and a phone linked through a stand-in backend (below).
 - To try the real books, keep them in a folder **outside the repo** and pick them in the app.
 
 ## Deploy / install on the tablet
@@ -41,6 +42,54 @@ On the Galaxy Tab: open the URL in Chrome → menu → **Add to home screen** (I
 Dad mode, load each book once; after that everything works offline. If the tablet's file
 picker allows only one file at a time, pick them one by one (each pick adds to the list), or
 pick a single `.zip` holding the PDF and all the MP3s.
+
+## Phone sync (Dad stars from his phone)
+
+Dad can give and take away stars from his phone, and the tablet picks them up. Only stars and
+"I'm learning it" ticks are synced: book files, speeds, page turns, hand positions and practice
+time stay on the tablet. Without a backend in the build, none of this shows and the app works as
+before.
+
+**Backend, once:** a free [Supabase](https://supabase.com) project. Run
+`supabase/migrations/20261213000000_phone_sync.sql` in it (SQL editor, or `supabase db push`), then
+in the GitHub repo set two Actions **variables** (Settings → Secrets and variables → Actions →
+Variables): `SUPABASE_URL` (`https://<ref>.supabase.co`) and `SUPABASE_PUBLISHABLE_KEY`
+(`sb_publishable_…`). Both are public by design; the database only answers through four functions
+that check a device token. For a local build put them in `.env.local` as `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_KEY`. If the tablet's Family Link profile only allows approved sites, allow the
+project's `supabase.co` address. A free project is paused after about a week with no use; the
+app keeps working offline, and syncs again once it's resumed in the Supabase dashboard.
+
+**Linking:**
+1. Tablet: Dad tools → **Phone sync** → **Start syncing from this tablet**. This uploads the
+   tablet's progress. Then **Add a device** shows a code like `A3K6-V6SM` (one use, 15 minutes).
+2. Phone: open the app's address in Chrome (and *Add to home screen* if you like). Tap
+   **Setting up Dad's phone? Dad tools →**, choose a PIN for the phone, then **Use as Dad's
+   phone** and type the code. From then on the phone opens straight to the star list: units and
+   songs with ☆ Star / ★ Starred (taking a star away asks first), the book picker, and the
+   sync status. It shows no music.
+3. Either device can add more devices or **Unlink** one (a lost phone, say). Unlinked devices
+   keep their own copy and stop syncing.
+
+**When it syncs:** when the app opens or comes back on screen, when it's back online, every
+minute while it's on screen, and 1.5 s after a tick or star. Changes made offline are kept and
+sent later.
+
+**How it works:** no accounts or email. Linking gives each device a long random token, kept in
+its IndexedDB (`syncDevice` setting) and stored only as a hash on the server. The tables are in a
+`private` schema that the API doesn't expose; the app calls `create_family`,
+`create_pairing_code`, `redeem_pairing_code`, `list_devices`, `remove_device` and
+`sync_progress`, which find the family from the token. `sync_progress` takes this device's
+changes and returns every row (a few hundred at most); `syncSnapshot` remembers what the server
+last said, so only newer changes are sent. Each field has one owner and the newer change to it
+wins: "learning" is hers, the star is Dad's (on the phone or in tablet Dad mode). So her ticks
+can never undo a star, and a later unstar from the phone does stick. Reset progress and "Replace
+everything" count as new changes, so they reach the phone too instead of being synced back.
+The family count is capped at 10 so the public key can't fill the database.
+
+**Tests:** `src/lib/sync.test.ts` and `npm run e2e:sync` run the real migration in
+[PGlite](https://pglite.dev) (`scripts/pglite-backend.mjs`), called the way Supabase's REST API
+calls it.
 
 ## Using it
 
@@ -115,12 +164,15 @@ SPEC's schema is no longer used: which book is current is a Dad tools setting.
 - Stack: Vite + React + TypeScript, `pdfjs-dist`, `vite-plugin-pwa` (Workbox), `idb`. Fonts
   (Fredoka, Nunito) and pdf.js fonts/cmaps are bundled so nothing needs the network.
 - IndexedDB stores: `progress` (records keyed by item ID), `files` (blobs), `books` (local per-book
-  state: page offset, which tracks are loaded), `settings` (PIN hash, warm-up list).
+  state: page offset, which tracks are loaded), `settings` (PIN hash, warm-up list, and for phone
+  sync `syncDevice`, `syncSnapshot` and `deviceMode`).
 - `lastSpeed` lives on the progress record (per spec) but changing speed does **not** bump
   `updatedAt`: speed is local-only and isn't in the v2 table, so a speed tweak must not out-date a
   newer star change from Dad's phone. Every learning/star change does set `updatedAt`.
-- `mergeRecord` in `src/lib/progress.ts` implements the §8 conflict rule (latest wins; a Dad star
-  is never undone by a child write). Progress import uses it ("Merge"), or "Replace everything".
+- `mergeRecord` in `src/lib/progress.ts` implements the §8 conflict rule per field: each record
+  has `learningAt` (her field) and `starAt` (Dad's), and the newer change to each wins, so a Dad
+  star is never undone by a child write. Records saved before sync fall back to `updatedAt`.
+  Progress import ("Merge") and phone sync both use it.
 - Page fit: fit-to-width in portrait (per spec); in landscape the whole page is fitted to the
   full screen height so she doesn't have to scroll mid-song, with the title and controls in a
   right-hand sidebar.

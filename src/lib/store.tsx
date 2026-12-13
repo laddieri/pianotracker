@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BookLocalState, ProgressMap, ProgressRecord } from "../types";
 import * as store from "./db";
-import { applyLearning, applySpeed, applyStar } from "./progress";
+import { applyLearning, applySpeed, applyStar, mergeRecord, restamp, sameProgress } from "./progress";
 import { defaultCurrentBook } from "./books";
 import { cleanTurns, type PageTurns } from "./turns";
 import { cleanHands, isEmptyPosition, type HandPosition, type HandPositions } from "./hands";
@@ -49,7 +49,15 @@ interface AppState {
   setHandPosition(itemId: string, pos: HandPosition | null): Promise<void>;
   /** Restore hand positions from a backup; replace=false keeps this tablet's where both have one. */
   importHandPositions(hands: HandPositions, replace: boolean): Promise<void>;
-  replaceProgress(records: ProgressRecord[]): Promise<void>;
+  /**
+   * Replace all progress. With asNewChange (reset, "Replace everything"), every item is saved as
+   * a fresh change, so a synced phone takes it on instead of bringing the old ticks back.
+   */
+  replaceProgress(records: ProgressRecord[], opts?: { asNewChange?: boolean }): Promise<void>;
+  /** Progress as of right now (not as of the last render), for sync. */
+  progressNow(): ProgressMap;
+  /** Merge records from the sync server; saves only what changed. Returns how many changed. */
+  mergeRemote(records: ProgressRecord[]): Promise<number>;
   reloadBooks(): Promise<void>;
 }
 
@@ -109,7 +117,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         store.getSetting<number>("metronomeBpm"),
         store.getSetting<number>("metronomeVolume"),
       ]);
-      setProgress(Object.fromEntries(recs.map((r) => [r.itemId, r])));
+      progressRef.current = Object.fromEntries(recs.map((r) => [r.itemId, r]));
+      setProgress(progressRef.current);
       setSettings((s) => ({ currentBookId: main ?? s.currentBookId, warmupItemIds: warm ?? [], autoFullscreen: fs ?? true, volume: vol ?? 1, trimMargins: trim ?? true, pageTurns: cleanTurns(turns), handPositions: cleanHands(hands), metronomeBpm: typeof bpm === "number" && bpm >= 40 && bpm <= 208 ? bpm : 80, metronomeVolume: mvol ?? 0.8 }));
       await reloadBooks();
       setReady(true);
@@ -118,6 +127,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const write = useCallback(async (rec: ProgressRecord | null) => {
     if (!rec) return;
+    progressRef.current = { ...progressRef.current, [rec.itemId]: rec };
     setProgress((p) => ({ ...p, [rec.itemId]: rec }));
     await store.putProgress(rec);
   }, []);
@@ -183,10 +193,33 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setSettings((s) => ({ ...s, currentBookId: id }));
         await store.setSetting("mainBookId", id);
       },
-      async replaceProgress(records) {
+      async replaceProgress(records, opts) {
+        let list = records;
+        if (opts?.asNewChange) {
+          const next = Object.fromEntries(records.map((r) => [r.itemId, r]));
+          const ids = new Set([...Object.keys(progressRef.current), ...Object.keys(next)]);
+          list = [...ids].map((id) => restamp(id, next[id]));
+        }
         await store.clearProgress();
-        await store.putManyProgress(records);
-        setProgress(Object.fromEntries(records.map((r) => [r.itemId, r])));
+        await store.putManyProgress(list);
+        const map = Object.fromEntries(list.map((r) => [r.itemId, r]));
+        progressRef.current = map;
+        setProgress(map);
+      },
+      progressNow: () => progressRef.current,
+      async mergeRemote(records) {
+        const cur = progressRef.current;
+        const changed: ProgressRecord[] = [];
+        for (const r of records) {
+          const m = mergeRecord(cur[r.itemId], r)!;
+          if (!sameProgress(cur[r.itemId], m)) changed.push(m);
+        }
+        if (!changed.length) return 0;
+        const map = { ...cur, ...Object.fromEntries(changed.map((r) => [r.itemId, r])) };
+        progressRef.current = map;
+        setProgress(map);
+        await store.putManyProgress(changed);
+        return changed.length;
       },
       reloadBooks,
     }),

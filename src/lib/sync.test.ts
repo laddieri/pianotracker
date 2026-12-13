@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+import type { ProgressMap, ProgressRecord } from "../types";
+// @ts-expect-error: plain JS test helper, no types
+import { startBackend } from "../../scripts/pglite-backend.mjs";
+import { applyLearning, applyStar, mergeProgress, mergeRecord, restamp, sameProgress } from "./progress";
+import { changesToPush, formatCode, fromRow, snapshotOf, toRow, type ServerRow, type Snapshot } from "./sync";
+
+const t = (n: number) => new Date(Date.UTC(2026, 0, 1, 0, n)).toISOString();
+
+describe("per-field merge", () => {
+  it("her tick and Dad's star made on different devices both survive", () => {
+    const tablet: ProgressRecord = { itemId: "x", learning: true, learningAt: t(5), starred: false, updatedAt: t(5), updatedBy: "child" };
+    const phone: ProgressRecord = { itemId: "x", learning: false, starred: true, starredAt: t(3), starAt: t(3), updatedAt: t(3), updatedBy: "dad" };
+    for (const m of [mergeRecord(tablet, phone)!, mergeRecord(phone, tablet)!]) {
+      expect(m).toMatchObject({ learning: true, starred: true, starredAt: t(3) });
+    }
+  });
+
+  it("a newer unstar from the phone wins over an older star on the tablet", () => {
+    const tablet: ProgressRecord = { itemId: "x", learning: true, starred: true, starredAt: t(1), starAt: t(1), updatedAt: t(1), updatedBy: "dad" };
+    const phone: ProgressRecord = { itemId: "x", learning: true, starred: false, starAt: t(2), updatedAt: t(2), updatedBy: "dad" };
+    const m = mergeRecord(tablet, phone)!;
+    expect(m.starred).toBe(false);
+    expect(m.starredAt).toBeUndefined();
+  });
+
+  it("keeps the tablet's speed", () => {
+    const tablet: ProgressRecord = { itemId: "x", learning: true, starred: false, lastSpeed: 0.7, updatedAt: t(1), updatedBy: "child" };
+    const remote = fromRow({ item_id: "x", learning: true, learning_at: t(1), starred: true, starred_at: t(2), star_at: t(2) });
+    expect(mergeRecord(tablet, remote)).toMatchObject({ starred: true, lastSpeed: 0.7 });
+  });
+
+  it("restamp (reset) beats older changes from anywhere", () => {
+    const old = applyStar("x", true)!;
+    const reset = { ...restamp("x", undefined), learningAt: t(9999), starAt: t(9999), updatedAt: t(9999) };
+    expect(mergeRecord({ ...old, starAt: t(1), learningAt: t(1) }, reset)).toMatchObject({ starred: false, learning: false });
+  });
+});
+
+describe("rows and snapshots", () => {
+  it("toRow/fromRow round-trip a record (speed stays local)", () => {
+    const r = { ...applyStar("primer-c.u1.a", true)!, lastSpeed: 0.8 };
+    const back = fromRow(JSON.parse(JSON.stringify(toRow(r))));
+    expect(back.lastSpeed).toBeUndefined();
+    expect(sameProgress(back, r)).toBe(true);
+  });
+
+  it("server times like 2026-01-01T00:00:00+00:00 compare equal to the app's", () => {
+    const row: ServerRow = { item_id: "x", learning: true, learning_at: "2026-01-01T00:01:00+00:00", starred: false, starred_at: null, star_at: null };
+    expect(fromRow(row).learningAt).toBe(t(1));
+  });
+
+  it("pushes everything the first time, then only newer changes", () => {
+    const p: ProgressMap = { a: { itemId: "a", learning: true, learningAt: t(1), starred: false, updatedAt: t(1), updatedBy: "child" } };
+    expect(changesToPush(p, {})).toHaveLength(1);
+    const snap: Snapshot = snapshotOf([toRow(p.a)]);
+    expect(changesToPush(p, snap)).toHaveLength(0);
+    p.a = { ...p.a, starred: true, starAt: t(2), starredAt: t(2) };
+    expect(changesToPush(p, snap).map((r) => r.itemId)).toEqual(["a"]);
+  });
+
+  it("records saved before sync (no field times) still upload", () => {
+    const legacy: ProgressRecord = { itemId: "a", learning: true, starred: true, starredAt: t(1), updatedAt: t(1), updatedBy: "dad" };
+    expect(toRow(legacy)).toMatchObject({ learning_at: t(1), star_at: t(1), starred_at: t(1) });
+  });
+
+  it("formats codes for reading out", () => {
+    expect(formatCode("abcd2345")).toBe("ABCD-2345");
+  });
+});
+
+/** A device as the app runs it: local progress, a snapshot, and the sync round trip. */
+function device(backend: Awaited<ReturnType<typeof startBackend>>) {
+  const d = { token: "", progress: {} as ProgressMap, snap: {} as Snapshot };
+  async function sync() {
+    const changes = changesToPush(d.progress, d.snap).map(toRow);
+    const res = await backend.rpc("sync_progress", { p_token: d.token, p_changes: changes });
+    if (res.status !== 200) throw new Error(res.body.message);
+    d.progress = mergeProgress(d.progress, (res.body as ServerRow[]).map(fromRow));
+    d.snap = snapshotOf(res.body);
+  }
+  return Object.assign(d, { sync });
+}
+
+describe("backend (the real migration, in PGlite)", async () => {
+  const backend = await startBackend();
+
+  it("links a phone with a one-time code and syncs both ways", async () => {
+    const tablet = device(backend);
+    const phone = device(backend);
+    // The tablet already has progress from before sync.
+    tablet.progress = {
+      "primer-c.u1.a": { itemId: "primer-c.u1.a", learning: true, starred: true, starredAt: t(1), updatedAt: t(1), updatedBy: "dad" },
+      "primer-c.u1.b": applyLearning("primer-c.u1.b", true)!,
+    };
+    tablet.token = (await backend.rpc("create_family", { p_kind: "tablet", p_label: "" })).body.token;
+    await tablet.sync(); // uploads it
+
+    const code = (await backend.rpc("create_pairing_code", { p_token: tablet.token })).body.code as string;
+    expect(code).toMatch(/^[A-HJ-NP-Z2-9]{8}$/);
+    const joined = await backend.rpc("redeem_pairing_code", { p_code: formatCode(code).toLowerCase(), p_kind: "phone", p_label: "" });
+    expect(joined.status).toBe(200);
+    phone.token = joined.body.token;
+    // A code works once.
+    expect((await backend.rpc("redeem_pairing_code", { p_code: code, p_kind: "phone" })).body.message).toBe("bad code");
+
+    await phone.sync();
+    expect(phone.progress["primer-c.u1.a"].starred).toBe(true);
+    expect(phone.progress["primer-c.u1.b"]).toMatchObject({ learning: true, starred: false });
+
+    // Dad stars song b on the phone while she unticks nothing; the tablet picks it up.
+    phone.progress["primer-c.u1.b"] = applyStar("primer-c.u1.b", true, phone.progress["primer-c.u1.b"])!;
+    await phone.sync();
+    await tablet.sync();
+    expect(tablet.progress["primer-c.u1.b"].starred).toBe(true);
+    expect(changesToPush(tablet.progress, tablet.snap)).toHaveLength(0);
+
+    // Devices: both listed; unlinking the phone stops it.
+    const list = (await backend.rpc("list_devices", { p_token: tablet.token })).body;
+    expect(list.map((x: { kind: string }) => x.kind)).toEqual(["tablet", "phone"]);
+    await backend.rpc("remove_device", { p_token: tablet.token, p_device_id: joined.body.device_id });
+    await expect(phone.sync()).rejects.toThrow("unknown device");
+  });
+
+  it("merges per field on the server too, whatever order changes arrive in", async () => {
+    const tok = (await backend.rpc("create_family", { p_kind: "tablet" })).body.token;
+    const send = (c: Partial<ServerRow>) => backend.rpc("sync_progress", { p_token: tok, p_changes: [{ item_id: "x", ...c }] });
+    await send({ starred: true, starred_at: t(5), star_at: t(5) });
+    await send({ learning: false, learning_at: t(9) }); // her later untick: the star stays
+    await send({ starred: false, star_at: t(2) }); // an older unstar arriving late: ignored
+    const rows = (await send({})).body as ServerRow[];
+    expect(fromRow(rows[0])).toMatchObject({ starred: true, starredAt: t(5), learning: false });
+  });
+
+  it("keeps the tables out of reach of the public key", async () => {
+    for (const sql of ["select * from private.progress", "select * from private.devices", "select private.new_token()"]) {
+      await expect(backend.asAnon(sql)).rejects.toThrow(/permission denied/);
+    }
+    const bad = await backend.rpc("sync_progress", { p_token: "0".repeat(64), p_changes: [] });
+    expect(bad.body.message).toBe("unknown device");
+    expect((await backend.rpc("redeem_pairing_code", { p_code: "AAAA-AAAA", p_kind: "phone" })).body.message).toBe("bad code");
+  });
+
+  it("caps the number of families", async () => {
+    let last;
+    for (let i = 0; i < 12; i++) last = await backend.rpc("create_family", { p_kind: "phone" });
+    expect(last.body.message).toBe("too many families");
+  });
+});

@@ -24,4 +24,4 @@ _Last updated: 2026-12-12_
 - [x] **Primer C two-page songs:** Toucan Twist 28–29, Hot Sands 42–43, Wally Whale 68–69 (`pageEnd` fixed in `books/primer-c.json`).
 - [x] **Primer D songs only:** remove the scale, finger, rote and compose items from `books/primer-d.json`, keeping every song's item ID unchanged. Update the unit tests and e2e script that use those items.
 - [x] **Warm-up section:** not needed while Primer C is the current book. Hide it when the current book is the one the warm-up songs come from. Low priority.
-- [ ] **v2: Dad stars from his phone** (SPEC §10). Later.
+- [x] **v2: Dad stars from his phone** (SPEC §10). Later.
