@@ -5,6 +5,7 @@ import { go, useRoute } from "./lib/router";
 import { Home } from "./screens/Home";
 import { ItemScreen } from "./screens/Item";
 import { Celebrate } from "./screens/Celebrate";
+import { Journey } from "./screens/Journey";
 import { DadMenu } from "./screens/dad/DadMenu";
 import { LoadBook } from "./screens/dad/LoadBook";
 import { Calibrate } from "./screens/dad/Calibrate";
@@ -46,6 +47,7 @@ function Routes() {
     return <ItemScreen key={route.join("/")} itemId={route[1]} fromWarmup={route[2] === "warmup"} />;
   if (route[0] === "book" && route[1]) return <Home bookId={route[1]} />;
   if (route[0] === "celebrate") return <Celebrate />;
+  if (route[0] === "journey") return <Journey />;
   return <Home />;
 }
 

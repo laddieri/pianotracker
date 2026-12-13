@@ -511,6 +511,31 @@ try {
   await page.goto(URL);
   await page.getByText("Done! Color in your map stop").waitFor();
 
+  step("My Piano Journey: a stop colors in for each finished unit; tap a stop for its songs");
+  await page.getByRole("button", { name: "My Piano Journey" }).click();
+  await page.getByRole("heading", { name: "My Piano Journey" }).waitFor();
+  await page.getByText("1 of 20 stops colored in").waitFor();
+  const mainLeg = page.locator(".leg.main");
+  assert.match(await mainLeg.locator("h2").innerText(), /Primer D/);
+  assert.equal(await mainLeg.locator(".stop.done").count(), 1);
+  assert.equal(await page.locator(".leg:not(.main) .stop.done").count(), 0);
+  assert.equal(await mainLeg.locator(".stop.fresh").count(), 1, "first look: Unit 1 colors in");
+  assert.equal(await mainLeg.locator(".stop.done .pip.on").count(), 2);
+  assert.equal(await mainLeg.locator(".stop.here").getAttribute("aria-label"), "Unit 2: 0 of 2 songs starred");
+  await page.getByText("You are here").waitFor();
+  await page.getByText(/Coming up: Blast Off Bridge/).waitFor();
+  await page.waitForTimeout(1600); // let the coloring-in finish
+  await page.screenshot({ path: join(shots, "journey.png") });
+  await mainLeg.getByRole("button", { name: "Unit 1: colored in" }).click();
+  await mainLeg.locator(".stop-card", { hasText: "Colored in!" }).waitFor();
+  await mainLeg.locator(".stop-card").getByText("Brother John").click();
+  await page.getByText("You earned your star!").waitFor();
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByText("1 of 20 stops colored in").waitFor();
+  assert.equal(await page.locator(".stop.fresh").count(), 0, "colors in only once");
+  await page.goto(URL);
+  await page.locator(".keep-going").waitFor();
+
   step("export → reset → import round-trips");
   await longPress(page.locator(".book-title"));
   await pin("1234");
