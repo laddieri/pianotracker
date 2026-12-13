@@ -8,7 +8,13 @@ import {
   changesToPush,
   fromPracticeRow,
   fromRow,
+  handsSnapshotOf,
+  handsToPush,
   isDevice,
+  isHandsSnapshot,
+  isLocalHands,
+  noteLocalHands,
+  takeHands,
   isLocalSettings,
   isPracticeSnapshot,
   isSettingsSnapshot,
@@ -27,6 +33,9 @@ import {
   toPracticeRow,
   toRow,
   type DeviceInfo,
+  type HandRow,
+  type HandsSnapshot,
+  type LocalHands,
   type PracticeRow,
   type PracticeSnapshot,
   type DeviceKind,
@@ -86,6 +95,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const practiceSnapRef = useRef<PracticeSnapshot>({});
   const localSettingsRef = useRef<LocalSettings>({});
   const settingsSnapRef = useRef<SettingsSnapshot>({});
+  /** Null until this device's hand positions are first noted (those are "from before sync"). */
+  const localHandsRef = useRef<LocalHands | null>(null);
+  const handsSnapRef = useRef<HandsSnapshot>({});
   const [channel, setChannel] = useState<string | null>(null);
   const [visible, setVisible] = useState(document.visibilityState === "visible");
   const pokes = useRef<Pokes | null>(null);
@@ -99,14 +111,18 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const [m, d, s, ps, ls, ss] = await Promise.all([
+      const [m, d, s, ps, ls, ss, lh, hs] = await Promise.all([
         getSetting<string>("deviceMode"),
         getSetting<unknown>("syncDevice"),
         getSetting<unknown>("syncSnapshot"),
         getSetting<unknown>("practiceSnapshot"),
         getSetting<unknown>("settingsTimes"),
         getSetting<unknown>("settingsSnapshot"),
+        getSetting<unknown>("handsTimes"),
+        getSetting<unknown>("handsSnapshot"),
       ]);
+      localHandsRef.current = isLocalHands(lh) ? lh : null;
+      handsSnapRef.current = isHandsSnapshot(hs) ? hs : {};
       localSettingsRef.current = isLocalSettings(ls) ? ls : {};
       settingsSnapRef.current = isSettingsSnapshot(ss) ? ss : {};
       setModeState(m === "phone" ? "phone" : "tablet");
@@ -125,6 +141,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     snapRef.current = {};
     practiceSnapRef.current = {};
     settingsSnapRef.current = {};
+    handsSnapRef.current = {};
     setDevice(null);
     setChannel(null);
     setStatus("idle");
@@ -135,6 +152,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       setSetting("syncSnapshot", {}),
       setSetting("practiceSnapshot", {}),
       setSetting("settingsSnapshot", {}),
+      setSetting("handsSnapshot", {}),
     ]);
   }, []);
 
@@ -159,6 +177,15 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     }
     if (apply.goalMinutes !== undefined) await practiceRef.current.setGoal(apply.goalMinutes);
     if (apply.lockTracks !== undefined) await practiceRef.current.setLockTracks(apply.lockTracks);
+  }, []);
+
+  /** Note hand positions changed here (a song's Hands pop-up, a backup). True: something new. */
+  const noteHands = useCallback(() => {
+    const next = noteLocalHands(localHandsRef.current, appRef.current.settings.handPositions);
+    if (!next) return false;
+    localHandsRef.current = next;
+    void setSetting("handsTimes", next);
+    return true;
   }, []);
 
   const syncNow = useCallback(async (opts?: { keepalive?: boolean }) => {
@@ -215,10 +242,31 @@ export function SyncProvider({ children }: { children: ReactNode }) {
           if (r.channel) setChannel(r.channel);
           return true;
         };
+        // Hand positions Dad entered on either device.
+        const handsStep = async () => {
+          noteHands();
+          const sent = handsToPush(localHandsRef.current ?? {}, handsSnapRef.current, d.kind);
+          let rows: HandRow[];
+          try {
+            rows = (await rpc<HandRow[]>("sync_hands", { p_token: d.token, p_changes: sent }, opts)) ?? [];
+          } catch (e) {
+            // A backend without part 4's migration yet: everything else still syncs.
+            if (e instanceof SyncError && e.kind === "server" && /sync_hands/.test(e.message)) return true;
+            throw e;
+          }
+          if (deviceRef.current !== d) return false;
+          if (sent.length) sentChanges = true;
+          const { local, apply } = takeHands(localHandsRef.current ?? {}, rows);
+          localHandsRef.current = local; // before applying, so it doesn't count as a change here
+          handsSnapRef.current = handsSnapshotOf(rows);
+          await Promise.all([setSetting("handsTimes", local), setSetting("handsSnapshot", handsSnapRef.current)]);
+          if (Object.keys(apply).length) await appRef.current.applyHandPositions(apply);
+          return true;
+        };
         // Going to the background, practice first: the page may be frozen before a second request.
         const steps = opts?.keepalive
-          ? [practiceStep, progressStep, settingsStep]
-          : [progressStep, settingsStep, practiceStep];
+          ? [practiceStep, progressStep, settingsStep, handsStep]
+          : [progressStep, settingsStep, handsStep, practiceStep];
         for (const step of steps) if (!(await step())) return;
       } while (again.current);
       setStatus("idle");
@@ -231,7 +279,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     } finally {
       running.current = false;
     }
-  }, [fail, applySettings]);
+  }, [fail, applySettings, noteHands]);
 
   // Sync when linked and loaded, when the app comes back on screen or online, and every minute.
   useEffect(() => {
@@ -269,6 +317,15 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     const t = window.setTimeout(() => syncNow(), PUSH_DELAY_MS);
     return () => window.clearTimeout(t);
   }, [loaded, app.ready, practice.loaded, app.settings.currentBookId, practice.goalMinutes, practice.lockTracks, syncNow]);
+
+  // A hand position set or cleared here: send it soon.
+  useEffect(() => {
+    if (!loaded || !app.ready || !noteHands()) return;
+    const d = deviceRef.current;
+    if (!d || !handsToPush(localHandsRef.current ?? {}, handsSnapRef.current, d.kind).length) return;
+    const t = window.setTimeout(() => syncNow(), PUSH_DELAY_MS);
+    return () => window.clearTimeout(t);
+  }, [loaded, app.ready, app.settings.handPositions, noteHands, syncNow]);
 
   // Instant updates: while on screen, listen on the family's channel; a poke means "sync now".
   useEffect(() => {
@@ -313,11 +370,13 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     snapRef.current = {};
     practiceSnapRef.current = {};
     settingsSnapRef.current = {};
+    handsSnapRef.current = {};
     await Promise.all([
       setSetting("syncDevice", d),
       setSetting("syncSnapshot", {}),
       setSetting("practiceSnapshot", {}),
       setSetting("settingsSnapshot", {}),
+      setSetting("handsSnapshot", {}),
     ]);
     deviceRef.current = d;
     setMessage(null);

@@ -13,6 +13,7 @@ import { TrackBar, TrackHint, fmt, type TrackBarHandle } from "../components/Tra
 import { StatusIcon } from "../components/Icons";
 import { PracticeRing } from "../components/PracticeRing";
 import { HandsButton } from "../components/Hands";
+import { earlierWithHands } from "../lib/hands";
 import { Metronome } from "../components/Metronome";
 import { usePracticeTime } from "../lib/practiceTimer";
 import { pageForTime, withTurn } from "../lib/turns";
@@ -118,11 +119,11 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
   };
   // Hand position: the Hands button opens a big keyboard; in Dad mode it's the editor.
   const hands = settings.handPositions[item.id];
-  const bookItems = book.units.flatMap((u) => u.items);
-  const copyItem = bookItems
-    .slice(0, bookItems.findIndex((i) => i.id === item.id))
-    .reverse()
-    .find((i) => settings.handPositions[i.id]);
+  const copyItem = earlierWithHands(
+    book.units.flatMap((u) => u.items),
+    item.id,
+    settings.handPositions,
+  );
   const handsButton = (
     <HandsButton
       itemId={item.id}

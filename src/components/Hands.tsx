@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   C_POSITION,
   MIDDLE_C,
@@ -35,27 +35,31 @@ interface Props {
   onChange: (p: HandPosition | null) => void;
   /** The last earlier song with a position, to start from. */
   copyFrom?: { title: string; position: HandPosition };
+  /** Dad's phone: a small icon button named for the song, and the song's name on the pop-up. */
+  songTitle?: string;
 }
 
 /**
  * The "Hands" button in the player's controls and the big keyboard it opens. She only sees it
  * once Dad has entered the song's position; in Dad mode it is always there.
  */
-export function HandsButton({ itemId, position, editable, onChange, copyFrom }: Props) {
+export function HandsButton({ itemId, position, editable, onChange, copyFrom, songTitle }: Props) {
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [itemId]);
   const has = !isEmptyPosition(position);
   if (!has && !editable) return null;
+  const label = (has ? "Hand position" : "Set hand position") + (songTitle ? ` for ${songTitle}` : "");
   return (
     <>
       <button
-        className={has ? "hands-btn" : "hands-btn unset"}
+        className={["hands-btn", !has && "unset", songTitle && "compact"].filter(Boolean).join(" ")}
         onClick={() => setOpen(true)}
-        aria-label={has ? "Hand position" : "Set hand position"}
+        aria-label={label}
+        title={songTitle ? label : undefined}
         aria-haspopup="dialog"
       >
         <HandIcon />
-        <span>{has ? "Hands" : "Set hands"}</span>
+        {!songTitle && <span>{has ? "Hands" : "Set hands"}</span>}
       </button>
       {open && (
         <HandsDialog
@@ -63,6 +67,7 @@ export function HandsButton({ itemId, position, editable, onChange, copyFrom }: 
           editable={editable}
           onChange={onChange}
           copyFrom={copyFrom}
+          songTitle={songTitle}
           onClose={() => setOpen(false)}
         />
       )}
@@ -75,6 +80,7 @@ function HandsDialog({
   editable,
   onChange,
   copyFrom,
+  songTitle,
   onClose,
 }: Omit<Props, "itemId"> & { onClose: () => void }) {
   const [hand, setHand] = useState<Hand>("rh");
@@ -100,7 +106,10 @@ function HandsDialog({
     <div className="hands-overlay" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="hands-pop" role="dialog" aria-modal="true" aria-label="Hand position">
         <header className="hands-head">
-          <h2>{editable ? "Hand position" : "Where your fingers go"}</h2>
+          <h2>
+            {editable ? "Hand position" : "Where your fingers go"}
+            {songTitle && <span className="hands-song">{songTitle}</span>}
+          </h2>
           <button className="hands-close" onClick={onClose} aria-label="Close">
             <svg viewBox="0 0 24 24" aria-hidden>
               <path d="M6 6l12 12M18 6L6 18" />
@@ -108,7 +117,9 @@ function HandsDialog({
           </button>
         </header>
 
-        <Keyboard position={pos} onKey={editable ? tapKey : undefined} />
+        <KeyboardScroller>
+          <Keyboard position={pos} onKey={editable ? tapKey : undefined} />
+        </KeyboardScroller>
 
         <div className="hands-legend" aria-hidden>
           <span>
@@ -174,6 +185,27 @@ function HandsDialog({
   );
 }
 
+/**
+ * On a narrow screen (Dad's phone) the keyboard keeps its keys big enough to tap and scrolls
+ * sideways instead, opening with middle C in the middle. On a tablet it simply fits.
+ */
+function KeyboardScroller({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    const c = el?.querySelector(".middle-c");
+    if (!el || !c || el.scrollWidth <= el.clientWidth) return;
+    const key = c.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    el.scrollLeft += key.left + key.width / 2 - (box.left + box.width / 2);
+  }, []);
+  return (
+    <div className="kb-scroll" ref={ref}>
+      {children}
+    </div>
+  );
+}
+
 // Keyboard drawing, in SVG units: white keys 40 × 200, black keys 24 × 124.
 const WW = 40;
 const WH = 200;
@@ -227,6 +259,7 @@ export function Keyboard({ position, onKey }: { position: HandPosition; onKey?: 
     <svg
       className={onKey ? "keyboard editing" : "keyboard"}
       viewBox={`-2 -2 ${width + 4} ${WH + 34}`}
+      style={{ "--whites": whites.length } as React.CSSProperties}
       role={onKey ? "group" : "img"}
       aria-label={isEmptyPosition(position) ? "Keyboard (no fingers set yet)" : describePosition(position)}
     >

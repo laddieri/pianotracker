@@ -244,6 +244,36 @@ try {
   await tablet.getByRole("status", { name: /minutes today/ }).waitFor({ state: "detached", timeout: 6000 });
   await tablet.locator(".book-title", { hasText: "Primer C" }).waitFor();
 
+  step("hand positions: set on the phone → on her song; changed on the tablet → on the phone; cleared on the phone");
+  const phoneHands = phone.getByRole("dialog", { name: "Hand position" });
+  await row(phone, song1).getByRole("button", { name: `Set hand position for ${song1}` }).click();
+  await phoneHands.getByText(song1).waitFor();
+  await phoneHands.getByRole("button", { name: "C position", exact: true }).click();
+  await phoneHands.getByRole("button", { name: "Left hand" }).click();
+  await phoneHands.getByRole("button", { name: "Finger 1" }).click();
+  await phoneHands.getByRole("button", { name: "C4", exact: true }).click(); // left thumb on middle C
+  await phoneHands.getByRole("group", { name: /Left hand: thumb C4/ }).waitFor();
+  await phone.screenshot({ path: join(shots, "sync-phone-hands.png") });
+  await phoneHands.getByRole("button", { name: "Close" }).click();
+  await row(phone, song1).getByRole("button", { name: `Hand position for ${song1}` }).waitFor();
+  await row(tablet, song1).locator(".item-open").click();
+  await tablet.getByRole("button", { name: "Hand position", exact: true }).click({ timeout: 6000 }); // she sees it
+  await tablet.getByRole("img", { name: /^Left hand: thumb C4, finger 2 F3.*Right hand: thumb C4/ }).waitFor();
+  await tablet.getByRole("button", { name: "Close" }).click();
+  await longPress(tablet, tablet.locator(".tb-title"));
+  await pin(tablet, "1234");
+  await tablet.getByRole("button", { name: "Hand position", exact: true }).click();
+  await tablet.getByRole("dialog").getByRole("button", { name: "Middle C position" }).click();
+  await tablet.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  await row(phone, song1).getByRole("button", { name: `Hand position for ${song1}` }).click();
+  await phoneHands.getByRole("group", { name: /^Left hand: thumb C4, finger 2 B3/ }).waitFor({ timeout: 6000 });
+  await phoneHands.getByRole("button", { name: "Clear" }).click();
+  await phoneHands.getByRole("button", { name: "Close" }).click();
+  await tablet.getByRole("button", { name: "Set hand position", exact: true }).waitFor({ timeout: 6000 });
+  await tablet.goto(URL);
+  await tablet.reload();
+  await tablet.locator(".book-title").waitFor();
+
   step("practice on the tablet, per song → the phone's Practice tab");
   // Fake timers that still run in real time; runFor() jumps ahead, firing the app's 1 s ticks.
   await tablet.clock.install();

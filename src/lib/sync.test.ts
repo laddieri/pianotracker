@@ -6,6 +6,11 @@ import { applyLearning, applyStar, mergeProgress, mergeRecord, restamp, sameProg
 import {
   changesToPush,
   formatCode,
+  handsSnapshotOf,
+  handsToPush,
+  noteLocalHands,
+  takeHands,
+  type HandRow,
   fromPracticeRow,
   fromRow,
   notePractice,
@@ -176,6 +181,46 @@ describe("settings", () => {
   });
 });
 
+describe("hand positions", () => {
+  const C = { lh: [55, 53, 52, 50, 48], rh: [60, 62, 64, 65, 67] };
+  const MID = { lh: [60, 59, 57, 55, 53], rh: [60, 62, 64, 65, 67] };
+  const at = (n: number) => new Date(n).toISOString();
+
+  it("notes positions from before sync once, then sets, changes and clears with their time", () => {
+    const first = noteLocalHands(null, { a: C })!;
+    expect(first).toEqual({ a: { v: C, t: -1 } });
+    expect(noteLocalHands(null, {})).toEqual({}); // noted, even with none
+    expect(noteLocalHands(first, { a: { lh: [...C.lh], rh: [...C.rh] } }, 5)).toBeNull(); // same keys: nothing new
+    const set = noteLocalHands(first, { a: C, b: MID }, 1000)!;
+    expect(set.b).toEqual({ v: MID, t: 1000 }); // a new song later is a change, not "before sync"
+    const cleared = noteLocalHands(set, { b: MID }, 2000)!;
+    expect(cleared.a).toEqual({ v: null, t: 2000 });
+  });
+
+  it("a tablet seeds its positions once; a phone sends only what Dad changed on it", () => {
+    const local = noteLocalHands(null, { a: C })!;
+    expect(handsToPush(local, {}, "tablet")).toEqual([{ item_id: "a", position: C, changed_at: at(0) }]);
+    expect(handsToPush(local, { a: 0 }, "tablet")).toEqual([]);
+    expect(handsToPush(local, {}, "phone")).toEqual([]);
+    const changed = noteLocalHands(local, {}, 3000)!; // cleared: the clearing is sent too
+    expect(handsToPush(changed, { a: 0 }, "phone")).toEqual([{ item_id: "a", position: null, changed_at: at(3000) }]);
+  });
+
+  it("takes newer server positions only, and says which to set or clear here", () => {
+    const local = noteLocalHands(null, { a: C, b: C })!;
+    const rows: HandRow[] = [
+      { item_id: "a", position: MID, changed_at: at(0) }, // beats "from before sync"
+      { item_id: "b", position: null, changed_at: at(500) }, // cleared on the phone
+      { item_id: "c", position: C, changed_at: at(700) },
+      { item_id: "d", position: { lh: [1, 2, 3, 4, 5], rh: [null, null, null, null, null] }, changed_at: at(900) }, // bad: skipped
+    ];
+    const { local: next, apply } = takeHands(local, rows);
+    expect(apply).toEqual({ a: MID, b: null, c: C });
+    expect(handsToPush(next, handsSnapshotOf(rows), "tablet")).toEqual([]);
+    expect(takeHands(next, rows).apply).toEqual({}); // the same rows again: nothing to do
+  });
+});
+
 describe("backend (the real migration, in PGlite)", async () => {
   const backend = await startBackend();
 
@@ -296,8 +341,51 @@ describe("backend (the real migration, in PGlite)", async () => {
     expect(theirs.body.channel).not.toBe(seed.body.channel);
   });
 
+  it("syncs hand positions: newest change wins, clearing syncs too, bad positions are skipped", async () => {
+    const tablet = (await backend.rpc("create_family", { p_kind: "tablet" })).body.token;
+    const code = (await backend.rpc("create_pairing_code", { p_token: tablet })).body.code;
+    const phone = (await backend.rpc("redeem_pairing_code", { p_code: code, p_kind: "phone" })).body.token;
+    const at = (ms: number) => new Date(Date.UTC(2026, 11, 13) + ms).toISOString();
+    const send = (tok: string, changes: unknown[]) => backend.rpc("sync_hands", { p_token: tok, p_changes: changes });
+    const C = { lh: [55, 53, 52, 50, 48], rh: [60, 62, 64, 65, 67] };
+    const RH = { lh: [null, null, null, null, null], rh: [60, 62, 64, 65, 67] };
+
+    const seed = await send(tablet, [
+      { item_id: "primer-c.u1.a", position: C, changed_at: new Date(0).toISOString() },
+      { item_id: "primer-c.u1.b", position: C, changed_at: new Date(0).toISOString() },
+    ]);
+    expect(seed.status).toBe(200);
+    expect((await send(phone, [])).body.map((r: HandRow) => r.item_id)).toEqual(["primer-c.u1.a", "primer-c.u1.b"]);
+
+    await send(phone, [
+      { item_id: "primer-c.u1.a", position: RH, changed_at: at(2000) },
+      { item_id: "primer-c.u1.b", position: null, changed_at: at(2000) }, // cleared
+    ]);
+    await send(tablet, [{ item_id: "primer-c.u1.a", position: C, changed_at: at(1000) }]); // older: ignored
+    const bad = [
+      { lh: [55, 53, 52, 50], rh: [null, null, null, null, null] }, // four fingers
+      { lh: [null, null, null, null, null], rh: [null, null, null, null, null] }, // nothing set
+      { lh: [60, 60, null, null, null], rh: [null, null, null, null, null] }, // one key twice
+      { lh: [10, null, null, null, null], rh: [null, null, null, null, null] }, // off the keyboard
+      { lh: ["C4", null, null, null, null], rh: [null, null, null, null, null] },
+      { ...C, extra: 1 },
+      "C position",
+    ];
+    const r = await send(phone, bad.map((position, i) => ({ item_id: `x${i}`, position, changed_at: at(3000) })));
+    expect(r.status).toBe(200);
+    const rows = r.body as HandRow[];
+    expect(rows.map((x) => [x.item_id, x.position])).toEqual([
+      ["primer-c.u1.a", RH],
+      ["primer-c.u1.b", null],
+    ]);
+    // Bad input as a whole is refused.
+    expect((await send(phone, "nope" as unknown as unknown[])).status).toBe(400);
+    const other = (await backend.rpc("create_family", { p_kind: "tablet" })).body.token;
+    expect((await send(other, [])).body).toEqual([]); // nothing leaks between families
+  });
+
   it("keeps the tables out of reach of the public key", async () => {
-    for (const sql of ["select * from private.progress", "select * from private.devices", "select * from private.practice_days", "select * from private.settings", "select channel from private.families", "select private.new_token()"]) {
+    for (const sql of ["select * from private.progress", "select * from private.devices", "select * from private.practice_days", "select * from private.settings", "select * from private.hand_positions", "select private.valid_position(null)", "select channel from private.families", "select private.new_token()"]) {
       await expect(backend.asAnon(sql)).rejects.toThrow(/permission denied/);
     }
     const bad = await backend.rpc("sync_progress", { p_token: "0".repeat(64), p_changes: [] });

@@ -1032,3 +1032,15 @@ button:disabled { opacity: 0.45; cursor: default; }
 }
 .journey-next .jn-icon { font-size: 2rem; }
 .journey-next b { display: block; font-family: var(--heading); font-size: 1.3rem; font-weight: 600; color: var(--navy); }
+
+/* ---------- phone: hand positions (phone sync, part 4) ---------- */
+.hands-btn.compact { width: 48px; min-height: 48px; padding: 0; justify-content: center; }
+.hands-btn.compact svg { width: 24px; height: 24px; }
+.hands-song { display: block; font-family: var(--body); font-size: 1rem; font-weight: 700; color: var(--muted); }
+.kb-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+/* A narrow screen: keep the keys big enough to tap (white keys about 36 px) and scroll sideways. */
+@media (max-width: 600px) {
+  .kb-scroll .keyboard { width: calc(var(--whites) * 37px); max-height: none; }
+  .hands-overlay { padding: 8px; }
+  .hands-pop { padding: 12px 14px 16px; }
+}
