@@ -661,6 +661,8 @@ button:disabled { opacity: 0.45; cursor: default; }
   }
   .item-screen > .topbar .back { width: 48px; height: 48px; }
   .item-screen > .topbar .tb-page { margin-left: auto; }
+  .item-screen > .topbar .tips-bell { order: 1; width: 48px; height: 48px; }
+  .item-screen > .topbar .tb-page { order: 2; }
   .item-screen > .topbar .tb-title { order: 5; flex: 1 0 100%; }
   .item-screen > .topbar .tb-title h1 { white-space: normal; font-size: 1.2rem; line-height: 1.2; }
   .item-screen > .topbar .tb-unit { font-size: 0.85rem; }
@@ -1044,3 +1046,71 @@ button:disabled { opacity: 0.45; cursor: default; }
   .hands-overlay { padding: 8px; }
   .hands-pop { padding: 12px 14px 16px; }
 }
+
+/* ---------- technique tips: a bell on song pages ---------- */
+.tips-bell {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 2px solid var(--line);
+  background: #fff;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  color: #94a3b8;
+}
+.tips-bell svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.tips-bell.has { color: #b45309; border-color: var(--gold); background: #fffbeb; animation: tips-glow 1.6s ease-in-out infinite; }
+.tips-bell.has svg { fill: #fde68a; transform-origin: 50% 15%; animation: tips-wiggle 0.9s ease-in-out 2; }
+.tips-count {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--orange);
+  color: #fff;
+  font: 700 0.9rem/24px var(--body);
+  box-shadow: 0 0 0 2px #fff;
+}
+@keyframes tips-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55); }
+  50% { box-shadow: 0 0 14px 6px rgba(245, 158, 11, 0.55); }
+}
+@keyframes tips-wiggle {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(16deg); }
+  40% { transform: rotate(-14deg); }
+  60% { transform: rotate(9deg); }
+  80% { transform: rotate(-5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tips-bell.has, .tips-bell.has svg { animation: none; }
+  .tips-bell.has { box-shadow: 0 0 10px 4px rgba(245, 158, 11, 0.5); }
+}
+.tip-overlay { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 20px; background: rgba(15, 23, 42, 0.45); }
+.tip-pop {
+  width: min(460px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 24px 24px;
+  border-radius: 28px;
+  border: 3px solid var(--gold);
+  background: #fffbeb;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.3);
+  text-align: center;
+  animation: tip-in 0.25s ease-out;
+}
+@keyframes tip-in { from { transform: scale(0.9); opacity: 0; } }
+.tip-label { font-weight: 700; color: #92400e; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.85rem; }
+.tip-emoji { font-size: 4rem; line-height: 1.1; }
+.tip-text { margin: 0; font-family: var(--heading); font-size: 1.7rem; font-weight: 600; line-height: 1.25; color: var(--navy); }
+.tip-ok { margin-top: 8px; min-height: var(--tap); padding: 0 28px; font-size: 1.2rem; }
+.tips-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 14px; }
+.tips-row .ps-label { font-weight: 700; flex: 1; }

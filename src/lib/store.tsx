@@ -5,6 +5,7 @@ import { applyLearning, applySpeed, applyStar, mergeRecord, restamp, sameProgres
 import { defaultCurrentBook } from "./books";
 import { cleanTurns, type PageTurns } from "./turns";
 import { cleanHands, isEmptyPosition, type HandPosition, type HandPositions } from "./hands";
+import { DEFAULT_TIP_MINUTES, TIP_INTERVALS } from "./tips";
 
 interface Settings {
   /** The book she's working through (Dad tools). Stored under the old key "mainBookId". */
@@ -16,6 +17,8 @@ interface Settings {
   volume: number;
   /** Cut the white margins off the music pages so the notes are bigger. */
   trimMargins: boolean;
+  /** A technique tip every this many minutes of practice (the bell on song pages); 0 = off. */
+  tipsEveryMinutes: number;
   /** Where each song's pages turn in its backing track (Dad marks them). */
   pageTurns: PageTurns;
   /** Where her fingers start for each song (Dad enters them). */
@@ -41,6 +44,7 @@ interface AppState {
   setMetronomeBpm(bpm: number): void;
   setMetronomeVolume(v: number): void;
   setTrimMargins(on: boolean): Promise<void>;
+  setTipsEvery(minutes: number): Promise<void>;
   /** Set (or with null, clear) a song's page turns. */
   setPageTurns(itemId: string, turns: number[] | null): Promise<void>;
   /** Restore page turns from a backup; replace=false keeps this tablet's where both have one. */
@@ -75,6 +79,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     autoFullscreen: true,
     volume: 1,
     trimMargins: true,
+    tipsEveryMinutes: DEFAULT_TIP_MINUTES,
     pageTurns: {},
     handPositions: {},
     metronomeBpm: 80,
@@ -107,7 +112,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const [recs, main, warm, fs, vol, trim, turns, hands, bpm, mvol] = await Promise.all([
+      const [recs, main, warm, fs, vol, trim, turns, hands, bpm, mvol, tips] = await Promise.all([
         store.getAllProgress(),
         store.getSetting<string>("mainBookId"),
         store.getSetting<string[]>("warmupItemIds"),
@@ -118,10 +123,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
         store.getSetting<unknown>("handPositions"),
         store.getSetting<number>("metronomeBpm"),
         store.getSetting<number>("metronomeVolume"),
+        store.getSetting<number>("tipsEveryMinutes"),
       ]);
       progressRef.current = Object.fromEntries(recs.map((r) => [r.itemId, r]));
       setProgress(progressRef.current);
-      setSettings((s) => ({ currentBookId: main ?? s.currentBookId, warmupItemIds: warm ?? [], autoFullscreen: fs ?? true, volume: vol ?? 1, trimMargins: trim ?? true, pageTurns: cleanTurns(turns), handPositions: cleanHands(hands), metronomeBpm: typeof bpm === "number" && bpm >= 40 && bpm <= 208 ? bpm : 80, metronomeVolume: mvol ?? 0.8 }));
+      setSettings((s) => ({ currentBookId: main ?? s.currentBookId, warmupItemIds: warm ?? [], autoFullscreen: fs ?? true, volume: vol ?? 1, trimMargins: trim ?? true, pageTurns: cleanTurns(turns), handPositions: cleanHands(hands), metronomeBpm: typeof bpm === "number" && bpm >= 40 && bpm <= 208 ? bpm : 80, metronomeVolume: mvol ?? 0.8, tipsEveryMinutes: TIP_INTERVALS.includes(tips as number) ? (tips as number) : DEFAULT_TIP_MINUTES }));
       await reloadBooks();
       setReady(true);
     })();
@@ -151,6 +157,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setSettings((s) => ({ ...s, autoFullscreen: on }));
         await store.setSetting("autoFullscreen", on);
         if (!on && document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+      },
+      async setTipsEvery(minutes) {
+        setSettings((s) => ({ ...s, tipsEveryMinutes: minutes }));
+        await store.setSetting("tipsEveryMinutes", minutes);
       },
       async setTrimMargins(on) {
         setSettings((s) => ({ ...s, trimMargins: on }));

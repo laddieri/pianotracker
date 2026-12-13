@@ -656,7 +656,10 @@ try {
 
   step("daily practice goal: ring fills on song pages, pauses when idle, goal met, days tracked");
   // Fake timers that still run in real time; runFor() jumps ahead, firing the app's 1 s ticks.
-  await page.clock.install();
+  // Today at 10 a.m., so the half hour of practice below never runs past midnight.
+  const tenAm = new Date();
+  tenAm.setHours(10, 0, 0, 0);
+  await page.clock.install({ time: tenAm });
   await page.goto(URL);
   await page.reload();
   await page.locator(".book-title").waitFor();
@@ -758,6 +761,29 @@ try {
   await page.screenshot({ path: join(shots, "practice-goal-met.png") });
   await page.clock.runFor(7000);
   assert.equal(await page.locator(".goal-banner").count(), 0, "banner goes away");
+  step("technique tips: one waits behind the bell every 5 minutes of practice; she opens them one at a time");
+  const bell = page.locator(".tips-bell");
+  assert.equal(await bell.getAttribute("aria-label"), "Practice tips: 3 new", "15 minutes: three tips (at most three wait)");
+  await page.screenshot({ path: join(shots, "tips-bell.png") });
+  await bell.click();
+  const tipPop = page.getByRole("dialog", { name: "Practice tip" });
+  await tipPop.getByText("Sit up tall, with a straight back.").waitFor();
+  await page.waitForTimeout(400); // let it finish popping in
+  await page.screenshot({ path: join(shots, "tips-pop.png") });
+  await tipPop.getByRole("button", { name: "Next tip (2 more)" }).click();
+  await tipPop.getByText("Keep your thumbs up on the keys.").waitFor();
+  await tipPop.getByRole("button", { name: "Next tip (1 more)" }).click();
+  await tipPop.getByText(/Curve your fingers/).waitFor();
+  await tipPop.getByRole("button", { name: "Got it! 👍" }).click();
+  await tipPop.waitFor({ state: "detached" });
+  assert.equal(await bell.getAttribute("aria-label"), "Practice tips");
+  await bell.click(); // nothing new: the last one again
+  await tipPop.getByText(/Curve your fingers/).waitFor();
+  await page.keyboard.press("Escape");
+  await tipPop.waitFor({ state: "detached" });
+  await page.reload(); // remembered: still nothing new
+  await page.locator(".pdf-page canvas").first().waitFor();
+  assert.equal(await bell.getAttribute("aria-label"), "Practice tips");
   await page.getByRole("button", { name: "Back", exact: true }).click();
   await page.locator(".practice-ring.on-home", { hasText: "Goal met on 1 day" }).waitFor();
   await page.reload(); // saved
@@ -804,6 +830,13 @@ try {
   const pbackup = JSON.parse(readFileSync(await pdl2.path(), "utf8"));
   assert.equal(pbackup.settings.practiceGoalMinutes, 15);
   assert.equal(pbackup.practiceDays.filter((d) => d.met).length, 2, "backup holds the practice days");
+  await page.getByRole("group", { name: "Technique tips" }).getByRole("button", { name: "Off" }).click();
+  await page.getByRole("button", { name: "Home" }).click();
+  await page.locator(".unit", { hasText: "Unit 1" }).locator(".item-open", { hasText: "Brother John" }).click();
+  await page.locator(".pdf-page canvas").first().waitFor();
+  assert.equal(await page.locator(".tips-bell").count(), 0, "Dad can turn the tips off");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("button", { name: "Dad tools" }).click(); // still in Dad mode
 
   step("Dad can switch margin trimming off");
   await page.getByLabel(/Trim the white margins/).uncheck();

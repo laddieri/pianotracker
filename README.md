@@ -191,9 +191,16 @@ calls it.
   missing gets **one listen a day**: the first Play uses it; pause and resume are fine, but Start
   again and the scrubber are off, and it ends when the track finishes or she leaves the song. The
   songs she's used it on are saved with the day (`listened` on the practice record).
+- **Technique tips:** a 🔔 bell on each song page. After every 5 minutes of practice (the time
+  the practice ring counts, with or without a goal) a tip waits behind it: the bell glows, wiggles
+  and shows how many are waiting (at most 3; extra ones are skipped, not saved up). Tapping it
+  shows them one at a time ("Sit up tall, with a straight back.", "Keep your thumbs up on the
+  keys.", "Curve your fingers…" and so on); with none waiting it shows the last one again. Nothing
+  pops up over the music by itself. The list is in `src/lib/tips.ts` and carries on from day to
+  day. Dad tools → Daily practice goal sets how often (3, 5 or 10 minutes) or turns tips off.
 - **Dad mode:** long-press the book title (Home) or the item title (item screen) and enter the
   4-digit PIN (set on first use). Star/unstar items, and in **Dad tools**: choose the current book, load a book, calibrate
-  pages, set warm-up songs, set the daily practice goal, export/import progress, remove a book's files, reset progress. Dad
+  pages, set warm-up songs, set the daily practice goal and technique tips, export/import progress, remove a book's files, reset progress. Dad
   mode ends after 5 minutes without a tap, or when the app goes to the background.
 
 ## Adding a book

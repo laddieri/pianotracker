@@ -13,6 +13,7 @@ import { TrackBar, TrackHint, fmt, type TrackBarHandle } from "../components/Tra
 import { StatusIcon } from "../components/Icons";
 import { PracticeRing } from "../components/PracticeRing";
 import { HandsButton } from "../components/Hands";
+import { TipsBell } from "../components/TipsBell";
 import { earlierWithHands } from "../lib/hands";
 import { Metronome } from "../components/Metronome";
 import { usePracticeTime } from "../lib/practiceTimer";
@@ -174,6 +175,7 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
           <span className="tb-unit">{unitLabel}</span>
         </div>
         <span className="tb-page">{pageLabel}</span>
+        <TipsBell />
         {(earlierPages || (prev && !playing)) && (
           <button className="last-btn" onClick={onLast} aria-label={earlierPages ? "Last page" : `Last: ${prev!.title}`}>
             <svg viewBox="0 0 24 24" aria-hidden>
