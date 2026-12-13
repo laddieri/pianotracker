@@ -734,9 +734,12 @@ try {
   await page.clock.runFor(7000);
   assert.equal(await page.locator(".goal-banner").count(), 0, "banner goes away");
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await page.locator(".practice-ring.home", { hasText: "Goal met on 1 day" }).waitFor();
+  await page.locator(".practice-ring.on-home", { hasText: "Goal met on 1 day" }).waitFor();
   await page.reload(); // saved
-  await page.locator(".practice-ring.home.met").waitFor();
+  await page.locator(".practice-ring.on-home.met").waitFor();
+  const homeRing = await page.locator(".practice-ring.on-home").boundingBox();
+  await page.screenshot({ path: join(shots, "practice-home.png") });
+  assert.ok(homeRing.height <= 80, `home ring is a slim pill, got ${homeRing.height}px tall`);
 
   step("next day: a new ring; meeting it again makes a 2-day streak");
   const fakeNow = await page.evaluate(() => Date.now());
@@ -764,7 +767,7 @@ try {
   await page.screenshot({ path: join(shots, "practice-landscape.png") });
   await page.setViewportSize({ width: 800, height: 1280 });
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await page.locator(".practice-ring.home", { hasText: "2 days in a row" }).waitFor();
+  await page.locator(".practice-ring.on-home", { hasText: "2 days in a row" }).waitFor();
   await longPress(page.locator(".book-title"));
   await pin("1234");
   await page.getByRole("button", { name: "Dad tools" }).click();
