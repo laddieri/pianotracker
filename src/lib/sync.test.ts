@@ -10,11 +10,17 @@ import {
   fromRow,
   notePractice,
   practiceToPush,
+  noteLocalSettings,
+  settingsSnapshotOf,
+  settingsToPush,
   snapshotOf,
+  takeSettings,
   toPracticeRow,
   toRow,
   type PracticeRow,
   type ServerRow,
+  type LocalSettings,
+  type SettingRow,
   type Snapshot,
 } from "./sync";
 import { addPractice, mergeDays, type PracticeDays } from "./practice";
@@ -129,6 +135,47 @@ function device(backend: Awaited<ReturnType<typeof startBackend>>) {
   return Object.assign(d, { sync, practice: p, syncPractice });
 }
 
+describe("settings", () => {
+  const vals = { currentBook: "primer-c", goalMinutes: 20, lockTracks: true };
+  it("notes values from before sync as such, and later changes with their time", () => {
+    const first = noteLocalSettings({}, vals, 1000)!;
+    expect(first.goalMinutes).toEqual({ v: 20, t: -1 });
+    expect(noteLocalSettings(first, vals, 2000)).toBeNull();
+    expect(noteLocalSettings(first, { ...vals, goalMinutes: 25 }, 3000)!.goalMinutes).toEqual({ v: 25, t: 3000 });
+  });
+
+  it("a tablet seeds its settings once; a phone never sends untouched defaults", () => {
+    const local = noteLocalSettings({}, vals)!;
+    expect(settingsToPush(local, {}, "tablet").map((r) => [r.key, r.changed_at])).toEqual([
+      ["currentBook", new Date(0).toISOString()],
+      ["goalMinutes", new Date(0).toISOString()],
+      ["lockTracks", new Date(0).toISOString()],
+    ]);
+    expect(settingsToPush(local, { currentBook: 0, goalMinutes: 0, lockTracks: 0 }, "tablet")).toEqual([]);
+    expect(settingsToPush(local, {}, "phone")).toEqual([]);
+  });
+
+  it("sends a change until the server has it", () => {
+    const local: LocalSettings = { goalMinutes: { v: 30, t: 5000 } };
+    expect(settingsToPush(local, { goalMinutes: 4000 }, "phone")).toHaveLength(1);
+    expect(settingsToPush(local, { goalMinutes: 5000 }, "phone")).toHaveLength(0);
+  });
+
+  it("takes newer server values only, and says which to change here", () => {
+    const local: LocalSettings = { currentBook: { v: "primer-c", t: -1 }, goalMinutes: { v: 20, t: 9000 } };
+    const rows: SettingRow[] = [
+      { key: "currentBook", value: "primer-d", changed_at: new Date(0).toISOString() }, // beats "from before sync"
+      { key: "goalMinutes", value: 10, changed_at: new Date(8000).toISOString() }, // older than ours
+      { key: "lockTracks", value: false, changed_at: new Date(7000).toISOString() },
+      { key: "goalMinutes", value: "lots", changed_at: new Date(99999).toISOString() }, // bad value: skipped
+    ];
+    const { local: next, apply } = takeSettings(local, rows);
+    expect(apply).toEqual({ currentBook: "primer-d", lockTracks: false });
+    expect(next.goalMinutes).toEqual({ v: 20, t: 9000 });
+    expect(settingsToPush(next, settingsSnapshotOf(rows.slice(0, 3)), "tablet")).toHaveLength(1); // our newer goal
+  });
+});
+
 describe("backend (the real migration, in PGlite)", async () => {
   const backend = await startBackend();
 
@@ -215,8 +262,42 @@ describe("backend (the real migration, in PGlite)", async () => {
     expect(rows[0]).toMatchObject({ seconds: 900, met: true, items: { a: 900, b: 50 } });
   });
 
+  it("syncs settings: newest change wins, the tablet's seed loses to any real change", async () => {
+    const tablet = (await backend.rpc("create_family", { p_kind: "tablet" })).body.token;
+    const code = (await backend.rpc("create_pairing_code", { p_token: tablet })).body.code;
+    const phone = (await backend.rpc("redeem_pairing_code", { p_code: code, p_kind: "phone" })).body.token;
+    const at = (ms: number) => new Date(Date.UTC(2026, 11, 13) + ms).toISOString();
+    const send = (tok: string, changes: unknown[]) => backend.rpc("sync_settings", { p_token: tok, p_changes: changes });
+
+    const seed = await send(tablet, [
+      { key: "currentBook", value: "primer-c", changed_at: new Date(0).toISOString() },
+      { key: "goalMinutes", value: 15, changed_at: new Date(0).toISOString() },
+    ]);
+    expect(seed.status).toBe(200);
+    expect(seed.body.channel).toMatch(/^[0-9a-f]{32}$/);
+    const fromPhone = await send(phone, []);
+    expect(fromPhone.body.channel).toBe(seed.body.channel); // one channel per family
+    expect(fromPhone.body.settings.map((r: SettingRow) => [r.key, r.value])).toEqual([["currentBook", "primer-c"], ["goalMinutes", 15]]);
+
+    await send(phone, [{ key: "goalMinutes", value: 25, changed_at: at(2000) }, { key: "lockTracks", value: false, changed_at: at(2000) }]);
+    await send(tablet, [{ key: "goalMinutes", value: 20, changed_at: at(1000) }]); // older: ignored
+    // Bad values and unknown settings are skipped, not stored.
+    await send(phone, [
+      { key: "goalMinutes", value: 500, changed_at: at(3000) },
+      { key: "currentBook", value: "../x", changed_at: at(3000) },
+      { key: "pinHash", value: "x", changed_at: at(3000) },
+    ]);
+    const rows = (await send(tablet, [])).body.settings as SettingRow[];
+    expect(Object.fromEntries(rows.map((r) => [r.key, r.value]))).toEqual({ currentBook: "primer-c", goalMinutes: 25, lockTracks: false });
+
+    const other = (await backend.rpc("create_family", { p_kind: "tablet" })).body.token;
+    const theirs = await send(other, []);
+    expect(theirs.body.settings).toEqual([]); // nothing leaks between families
+    expect(theirs.body.channel).not.toBe(seed.body.channel);
+  });
+
   it("keeps the tables out of reach of the public key", async () => {
-    for (const sql of ["select * from private.progress", "select * from private.devices", "select * from private.practice_days", "select private.new_token()"]) {
+    for (const sql of ["select * from private.progress", "select * from private.devices", "select * from private.practice_days", "select * from private.settings", "select channel from private.families", "select private.new_token()"]) {
       await expect(backend.asAnon(sql)).rejects.toThrow(/permission denied/);
     }
     const bad = await backend.rpc("sync_progress", { p_token: "0".repeat(64), p_changes: [] });

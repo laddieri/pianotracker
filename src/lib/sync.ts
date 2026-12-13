@@ -11,6 +11,8 @@ const KEY = (import.meta.env.VITE_SUPABASE_KEY as string | undefined) ?? "";
 
 /** Was this build given a backend? Without one the app works exactly as before. */
 export const syncConfigured = !!(URL_ && KEY);
+/** The backend's address and public key (for Realtime). */
+export const syncBackend = { url: URL_, key: KEY };
 
 export type DeviceKind = "tablet" | "phone";
 
@@ -241,3 +243,99 @@ export function ago(t: number, now = Date.now()): string {
   if (s < 86400) return `${Math.round(s / 3600)} h ago`;
   return new Date(t).toLocaleDateString();
 }
+
+// ---------- settings (part 3) ----------
+
+/** The tablet settings Dad can change from his phone. */
+export interface SettingValues {
+  currentBook: string;
+  goalMinutes: number;
+  lockTracks: boolean;
+}
+export type SettingKey = keyof SettingValues;
+export const SETTING_KEYS: SettingKey[] = ["currentBook", "goalMinutes", "lockTracks"];
+
+/**
+ * This device's settings, each with when it was last changed (here, or on another device and
+ * taken from the server), in ms. -1: a value from before sync that nobody has changed since.
+ * Kept in IndexedDB (settings "settingsTimes").
+ */
+export type LocalSettings = Partial<Record<SettingKey, { v: SettingValues[SettingKey]; t: number }>>;
+/** When the server's copy of each setting last changed, as this device last heard (ms). */
+export type SettingsSnapshot = Partial<Record<SettingKey, number>>;
+
+export interface SettingRow {
+  key: SettingKey;
+  value: unknown;
+  changed_at: string;
+}
+
+const validSetting = (k: SettingKey, v: unknown) =>
+  k === "currentBook"
+    ? typeof v === "string" && /^[a-z0-9-]{1,60}$/.test(v)
+    : k === "goalMinutes"
+      ? Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 180
+      : typeof v === "boolean";
+
+/**
+ * Note this device's current values. A value that differs from the one noted was changed here
+ * just now; a setting seen for the first time is "from before sync" (-1). Null: nothing new.
+ */
+export function noteLocalSettings(local: LocalSettings, values: SettingValues, now = Date.now()): LocalSettings | null {
+  let out: LocalSettings | null = null;
+  for (const k of SETTING_KEYS) {
+    const cur = local[k];
+    if (cur && cur.v === values[k]) continue;
+    out ??= { ...local };
+    out[k] = { v: values[k], t: cur ? now : -1 };
+  }
+  return out;
+}
+
+/**
+ * Settings to send: changed here since the server last said. A tablet also sends its settings
+ * from before sync (as changed at the epoch, so any real change beats them) while the server has
+ * none; a phone never does, so its defaults can't overwrite the tablet's.
+ */
+export function settingsToPush(local: LocalSettings, snap: SettingsSnapshot, kind: DeviceKind): SettingRow[] {
+  return SETTING_KEYS.flatMap((k) => {
+    const l = local[k];
+    if (!l) return [];
+    const send = l.t < 0 ? kind === "tablet" && snap[k] === undefined : l.t > (snap[k] ?? -Infinity);
+    return send ? [{ key: k, value: l.v, changed_at: new Date(Math.max(0, l.t)).toISOString() }] : [];
+  });
+}
+
+/** Take the server's settings that are newer than this device's: the new notes, and what to change here. */
+export function takeSettings(local: LocalSettings, rows: SettingRow[]): { local: LocalSettings; apply: Partial<SettingValues> } {
+  const out = { ...local };
+  const apply: Partial<SettingValues> = {};
+  for (const r of rows) {
+    if (!SETTING_KEYS.includes(r.key) || !validSetting(r.key, r.value)) continue;
+    const t = ms(r.changed_at);
+    const cur = out[r.key];
+    if (cur && t <= cur.t) continue;
+    out[r.key] = { v: r.value as SettingValues[SettingKey], t };
+    if (cur?.v !== r.value) (apply as Record<string, unknown>)[r.key] = r.value;
+  }
+  return { local: out, apply };
+}
+
+export function settingsSnapshotOf(rows: SettingRow[]): SettingsSnapshot {
+  return Object.fromEntries(rows.filter((r) => SETTING_KEYS.includes(r.key)).map((r) => [r.key, ms(r.changed_at)]));
+}
+
+export function isLocalSettings(x: unknown): x is LocalSettings {
+  return (
+    !!x &&
+    typeof x === "object" &&
+    Object.entries(x).every(([k, v]) => SETTING_KEYS.includes(k as SettingKey) && v && typeof v.t === "number" && "v" in v)
+  );
+}
+
+export function isSettingsSnapshot(x: unknown): x is SettingsSnapshot {
+  return !!x && typeof x === "object" && Object.values(x).every((v) => typeof v === "number");
+}
+
+/** The family's Realtime channel name for pokes (from sync_settings). */
+export const pokeTopic = (channel: string) => `pianotracker-${channel}`;

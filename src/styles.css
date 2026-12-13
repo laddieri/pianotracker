@@ -928,3 +928,10 @@ button:disabled { opacity: 0.45; cursor: default; }
 .sb-track { margin-top: 4px; height: 12px; }
 .sb-bar { height: 12px; background: var(--navy); border-radius: 0 4px 4px 0; }
 .small-note { font-size: 0.85rem; margin-top: 8px; }
+
+/* ---------- phone: her tablet's settings (phone sync, part 3) ---------- */
+.phone-settings { margin-top: 18px; }
+.phone-settings h2 { margin-top: 0; }
+.phone-settings .goal-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
+.phone-settings .ps-label { font-weight: 700; flex: 1; }
+.phone-settings .goal-value { min-width: 64px; text-align: center; font-weight: 700; }

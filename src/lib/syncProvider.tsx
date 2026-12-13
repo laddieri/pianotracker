@@ -2,13 +2,22 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { getSetting, setSetting } from "./db";
 import { useApp } from "./store";
 import { usePractice } from "./practiceTimer";
+import { BOOKS } from "./books";
+import { listenForPokes, type Pokes } from "./realtime";
 import {
   changesToPush,
   fromPracticeRow,
   fromRow,
   isDevice,
+  isLocalSettings,
   isPracticeSnapshot,
+  isSettingsSnapshot,
   isSnapshot,
+  noteLocalSettings,
+  settingsSnapshotOf,
+  settingsToPush,
+  syncBackend,
+  takeSettings,
   notePractice,
   practiceToPush,
   rpc,
@@ -21,7 +30,11 @@ import {
   type PracticeRow,
   type PracticeSnapshot,
   type DeviceKind,
+  type LocalSettings,
   type ServerRow,
+  type SettingRow,
+  type SettingsSnapshot,
+  type SettingValues,
   type Snapshot,
   type SyncDevice,
 } from "./sync";
@@ -30,6 +43,8 @@ import {
 export const SYNC_EVERY_MS = 60 * 1000;
 /** After a tick or a star here, wait this long (more changes may follow), then send it. */
 const PUSH_DELAY_MS = 1500;
+/** A poke from another device: sync after this (a few pokes in a row make one sync). */
+const POKE_DELAY_MS = 300;
 
 export type SyncStatus = "off" | "idle" | "syncing" | "offline" | "error";
 
@@ -69,6 +84,11 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const deviceRef = useRef<SyncDevice | null>(null);
   const snapRef = useRef<Snapshot>({});
   const practiceSnapRef = useRef<PracticeSnapshot>({});
+  const localSettingsRef = useRef<LocalSettings>({});
+  const settingsSnapRef = useRef<SettingsSnapshot>({});
+  const [channel, setChannel] = useState<string | null>(null);
+  const [visible, setVisible] = useState(document.visibilityState === "visible");
+  const pokes = useRef<Pokes | null>(null);
   const practice = usePractice();
   const practiceRef = useRef(practice);
   practiceRef.current = practice;
@@ -79,12 +99,16 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const [m, d, s, ps] = await Promise.all([
+      const [m, d, s, ps, ls, ss] = await Promise.all([
         getSetting<string>("deviceMode"),
         getSetting<unknown>("syncDevice"),
         getSetting<unknown>("syncSnapshot"),
         getSetting<unknown>("practiceSnapshot"),
+        getSetting<unknown>("settingsTimes"),
+        getSetting<unknown>("settingsSnapshot"),
       ]);
+      localSettingsRef.current = isLocalSettings(ls) ? ls : {};
+      settingsSnapRef.current = isSettingsSnapshot(ss) ? ss : {};
       setModeState(m === "phone" ? "phone" : "tablet");
       if (syncConfigured && isDevice(d)) {
         deviceRef.current = d;
@@ -100,11 +124,18 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     deviceRef.current = null;
     snapRef.current = {};
     practiceSnapRef.current = {};
+    settingsSnapRef.current = {};
     setDevice(null);
+    setChannel(null);
     setStatus("idle");
     setLastSyncedAt(null);
     setMessage(why);
-    await Promise.all([setSetting("syncDevice", null), setSetting("syncSnapshot", {}), setSetting("practiceSnapshot", {})]);
+    await Promise.all([
+      setSetting("syncDevice", null),
+      setSetting("syncSnapshot", {}),
+      setSetting("practiceSnapshot", {}),
+      setSetting("settingsSnapshot", {}),
+    ]);
   }, []);
 
   const fail = useCallback(
@@ -121,6 +152,15 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     [forget],
   );
 
+  /** Settings changed on another device: change them here too. */
+  const applySettings = useCallback(async (apply: Partial<SettingValues>) => {
+    if (apply.currentBook !== undefined && BOOKS.some((b) => b.id === apply.currentBook)) {
+      await appRef.current.setCurrentBook(apply.currentBook);
+    }
+    if (apply.goalMinutes !== undefined) await practiceRef.current.setGoal(apply.goalMinutes);
+    if (apply.lockTracks !== undefined) await practiceRef.current.setLockTracks(apply.lockTracks);
+  }, []);
+
   const syncNow = useCallback(async (opts?: { keepalive?: boolean }) => {
     const d = deviceRef.current;
     if (!d || !appRef.current.ready) return;
@@ -130,11 +170,13 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     }
     running.current = true;
     setStatus("syncing");
+    let sentChanges = false;
     try {
       do {
         again.current = false;
         const progressStep = async () => {
           const changes = changesToPush(appRef.current.progressNow(), snapRef.current);
+          if (changes.length) sentChanges = true;
           const rows = (await rpc<ServerRow[]>("sync_progress", { p_token: d.token, p_changes: changes.map(toRow) }, opts)) ?? [];
           if (deviceRef.current !== d) return false; // unlinked meanwhile
           await appRef.current.mergeRemote(rows.map(fromRow));
@@ -152,19 +194,44 @@ export function SyncProvider({ children }: { children: ReactNode }) {
           await setSetting("practiceSnapshot", practiceSnapRef.current);
           return true;
         };
+        // Settings Dad can change from either device (current book, goal, track lock).
+        const settingsStep = async () => {
+          const sent = settingsToPush(localSettingsRef.current, settingsSnapRef.current, d.kind);
+          let r: { settings: SettingRow[]; channel: string };
+          try {
+            r = await rpc("sync_settings", { p_token: d.token, p_changes: sent }, opts);
+          } catch (e) {
+            // A backend without part 3's migration yet: everything else still syncs.
+            if (e instanceof SyncError && e.kind === "server" && /sync_settings/.test(e.message)) return true;
+            throw e;
+          }
+          if (deviceRef.current !== d) return false;
+          if (sent.length) sentChanges = true;
+          const { local, apply } = takeSettings(localSettingsRef.current, r.settings ?? []);
+          localSettingsRef.current = local; // before applying, so it doesn't count as a change here
+          settingsSnapRef.current = settingsSnapshotOf(r.settings ?? []);
+          await Promise.all([setSetting("settingsTimes", local), setSetting("settingsSnapshot", settingsSnapRef.current)]);
+          await applySettings(apply);
+          if (r.channel) setChannel(r.channel);
+          return true;
+        };
         // Going to the background, practice first: the page may be frozen before a second request.
-        const steps = opts?.keepalive ? [practiceStep, progressStep] : [progressStep, practiceStep];
+        const steps = opts?.keepalive
+          ? [practiceStep, progressStep, settingsStep]
+          : [progressStep, settingsStep, practiceStep];
         for (const step of steps) if (!(await step())) return;
       } while (again.current);
       setStatus("idle");
       setMessage(null);
       setLastSyncedAt(Date.now());
+      // Something changed here: the family's other devices sync now instead of within the minute.
+      if (sentChanges) pokes.current?.poke();
     } catch (e) {
       await fail(e);
     } finally {
       running.current = false;
     }
-  }, [fail]);
+  }, [fail, applySettings]);
 
   // Sync when linked and loaded, when the app comes back on screen or online, and every minute.
   useEffect(() => {
@@ -185,6 +252,54 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     };
   }, [device, app.ready, syncNow]);
 
+  // Note settings changed here (Dad tools, the phone's settings, a backup), with the time.
+  useEffect(() => {
+    if (!loaded || !app.ready || !practice.loaded) return;
+    const values: SettingValues = {
+      currentBook: app.settings.currentBookId,
+      goalMinutes: practice.goalMinutes,
+      lockTracks: practice.lockTracks,
+    };
+    const next = noteLocalSettings(localSettingsRef.current, values);
+    if (!next) return;
+    localSettingsRef.current = next;
+    void setSetting("settingsTimes", next);
+    const d = deviceRef.current;
+    if (!d || !settingsToPush(next, settingsSnapRef.current, d.kind).length) return;
+    const t = window.setTimeout(() => syncNow(), PUSH_DELAY_MS);
+    return () => window.clearTimeout(t);
+  }, [loaded, app.ready, practice.loaded, app.settings.currentBookId, practice.goalMinutes, practice.lockTracks, syncNow]);
+
+  // Instant updates: while on screen, listen on the family's channel; a poke means "sync now".
+  useEffect(() => {
+    const onVis = () => setVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+  useEffect(() => {
+    if (!device || !channel || !visible) return;
+    let closed = false;
+    let mine: Pokes | null = null;
+    let timer: number | undefined;
+    const onPoke = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => syncNow(), POKE_DELAY_MS);
+    };
+    listenForPokes(syncBackend.url, syncBackend.key, channel, onPoke)
+      .then((p) => {
+        if (closed) return p.close();
+        mine = p;
+        pokes.current = p;
+      })
+      .catch(() => {}); // no instant updates; the regular syncs still run
+    return () => {
+      closed = true;
+      window.clearTimeout(timer);
+      if (pokes.current === mine) pokes.current = null;
+      mine?.close();
+    };
+  }, [device, channel, visible, syncNow]);
+
   // A tick or star made here: send it soon.
   useEffect(() => {
     if (!deviceRef.current || !app.ready) return;
@@ -197,7 +312,13 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     const d: SyncDevice = { token: r.token, deviceId: r.device_id, kind, linkedAt: new Date().toISOString() };
     snapRef.current = {};
     practiceSnapRef.current = {};
-    await Promise.all([setSetting("syncDevice", d), setSetting("syncSnapshot", {}), setSetting("practiceSnapshot", {})]);
+    settingsSnapRef.current = {};
+    await Promise.all([
+      setSetting("syncDevice", d),
+      setSetting("syncSnapshot", {}),
+      setSetting("practiceSnapshot", {}),
+      setSetting("settingsSnapshot", {}),
+    ]);
     deviceRef.current = d;
     setMessage(null);
     setDevice(d); // the effect above runs the first sync, which uploads this device's progress
