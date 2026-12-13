@@ -45,9 +45,10 @@ pick a single `.zip` holding the PDF and all the MP3s.
 
 ## Phone sync (Dad stars from his phone)
 
-Dad can give and take away stars from his phone, and the tablet picks them up. Only stars and
-"I'm learning it" ticks are synced: book files, speeds, page turns, hand positions and practice
-time stay on the tablet. Without a backend in the build, none of this shows and the app works as
+Dad can give and take away stars from his phone, and the tablet picks them up, and he can see
+her practice habits there. Synced: stars, "I'm learning it" ticks, and practice time (minutes
+per day, the goal that day, whether it was met, and minutes per song). Book files, speeds, page
+turns, hand positions and settings stay on the tablet. Without a backend in the build, none of this shows and the app works as
 before.
 
 **Backend, once:** a free [Supabase](https://supabase.com) project. Run
@@ -65,15 +66,20 @@ app keeps working offline, and syncs again once it's resumed in the Supabase das
    tablet's progress. Then **Add a device** shows a code like `A3K6-V6SM` (one use, 15 minutes).
 2. Phone: open the app's address in Chrome (and *Add to home screen* if you like). Tap
    **Setting up Dad's phone? Dad tools →**, choose a PIN for the phone, then **Use as Dad's
-   phone** and type the code. From then on the phone opens straight to the star list: units and
-   songs with ☆ Star / ★ Starred (taking a star away asks first), the book picker, and the
-   sync status. It shows no music.
+   phone** and type the code. From then on the phone opens straight to its two tabs, and shows
+   no music:
+   - **⭐ Stars:** units and songs with ☆ Star / ★ Starred (taking a star away asks first), the
+     book picker, and Phone sync.
+   - **⏱ Practice:** today, the last 7 days and the goal streak (or the daily average when no
+     goal is set); a 4-week calendar shaded by minutes, with a ✓ on goal days; tap a day for its
+     minutes per song; and minutes per song over 7 days or 4 weeks. Read-only.
 3. Either device can add more devices or **Unlink** one (a lost phone, say). Unlinked devices
    keep their own copy and stop syncing.
 
 **When it syncs:** when the app opens or comes back on screen, when it's back online, every
-minute while it's on screen, and 1.5 s after a tick or star. Changes made offline are kept and
-sent later.
+minute while it's on screen, 1.5 s after a tick or star, and as it goes to the background
+(practice first, sent with `keepalive` so it finishes after the app is gone). Changes made
+offline are kept and sent later.
 
 **How it works:** no accounts or email. Linking gives each device a long random token, kept in
 its IndexedDB (`syncDevice` setting) and stored only as a hash on the server. The tables are in a
@@ -85,7 +91,11 @@ last said, so only newer changes are sent. Each field has one owner and the newe
 wins: "learning" is hers, the star is Dad's (on the phone or in tablet Dad mode). So her ticks
 can never undo a star, and a later unstar from the phone does stick. Reset progress and "Replace
 everything" count as new changes, so they reach the phone too instead of being synced back.
-The family count is capped at 10 so the public key can't fill the database.
+Practice days go through `sync_practice` (migration `20261213100000_practice_sync.sql`): time
+only grows, so the longer time, a met goal and each song's longer time win, and nothing can
+lose practice. The tablet sends days holding more than the server is known to have
+(`practiceSnapshot`); every device gets the family's last 400 days back. The family count is
+capped at 10 so the public key can't fill the database.
 
 **Tests:** `src/lib/sync.test.ts` and `npm run e2e:sync` run the real migration in
 [PGlite](https://pglite.dev) (`scripts/pglite-backend.mjs`), called the way Supabase's REST API
@@ -139,8 +149,9 @@ calls it.
   reaches it, with a banner at that moment. Time counts while a song's page is open and the app
   is on screen, not in Dad mode, and pauses after 5 minutes with no tap and no backing track
   playing. Each day's minutes are kept in IndexedDB (`practice` store, keyed by the tablet's local
-  date); Dad tools shows the last 14 days, the number of days the goal was met and the current
-  streak. Practice days are in the progress backup; "Reset progress" keeps them.
+  date), with the seconds spent on each song (`items`, by item ID); Dad tools shows the last 14
+  days, the number of days the goal was met and the current streak, and a synced phone shows
+  more (README "Phone sync"). Practice days are in the progress backup; "Reset progress" keeps them.
   While a goal is set, the backing tracks stay locked each day until she has practised half of
   it (Play shows a padlock and the line under the player says how long is left; the ring has a
   mark at the halfway point). Never locked in Dad mode; Dad tools has a switch to turn it off.
@@ -165,7 +176,7 @@ SPEC's schema is no longer used: which book is current is a Dad tools setting.
   (Fredoka, Nunito) and pdf.js fonts/cmaps are bundled so nothing needs the network.
 - IndexedDB stores: `progress` (records keyed by item ID), `files` (blobs), `books` (local per-book
   state: page offset, which tracks are loaded), `settings` (PIN hash, warm-up list, and for phone
-  sync `syncDevice`, `syncSnapshot` and `deviceMode`).
+  sync `syncDevice`, `syncSnapshot`, `practiceSnapshot` and `deviceMode`).
 - `lastSpeed` lives on the progress record (per spec) but changing speed does **not** bump
   `updatedAt`: speed is local-only and isn't in the v2 table, so a speed tweak must not out-date a
   newer star change from Dad's phone. Every learning/star change does set `updatedAt`.

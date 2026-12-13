@@ -9,6 +9,7 @@ import {
   dayKey,
   mergeDays,
   metDayCount,
+  sameDay,
   oneListenItemIds,
   streak,
   type PracticeDay,
@@ -41,12 +42,15 @@ interface PracticeState {
   listeningId: string | null;
   startListen(itemId: string): void;
   endListen(itemId: string): void;
-  importDays(days: PracticeDay[]): Promise<void>;
+  /** Merge in days from a backup or the sync server; saves only days that changed. */
+  importDays(days: PracticeDay[]): Promise<number>;
+  /** Practice days as of right now (not as of the last render), for sync. */
+  daysNow(): PracticeDays;
 }
 
 const StateCtx = createContext<PracticeState | null>(null);
 // Kept separate (and stable) so the item screen doesn't re-render every second.
-const ActiveCtx = createContext<(on: boolean) => void>(() => {});
+const ActiveCtx = createContext<(itemId: string, on: boolean) => void>(() => {});
 
 /**
  * Counts practice time: seconds spent on a song's page while the app is on screen, outside Dad
@@ -66,7 +70,8 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
   goalRef.current = goalMinutes;
   const dadRef = useRef(dad.active);
   dadRef.current = dad.active;
-  const active = useRef(0);
+  /** Song screens showing now, most recent last (its song gets the time). */
+  const active = useRef<string[]>([]);
   const lastActivity = useRef(Date.now());
   const dirty = useRef(new Set<string>());
   const sinceSave = useRef(0);
@@ -113,13 +118,14 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
     const tick = setInterval(() => {
       const key = dayKey();
       setToday((t) => (t === key ? t : key));
-      if (!active.current || dadRef.current || document.visibilityState !== "visible") return;
+      const itemId = active.current[active.current.length - 1];
+      if (!itemId || dadRef.current || document.visibilityState !== "visible") return;
       const playing = Array.from(document.querySelectorAll("audio")).some((a) => !a.paused);
       if (playing) lastActivity.current = Date.now();
       else if (Date.now() - lastActivity.current > IDLE_MS) return;
 
       const before = daysRef.current[key];
-      const after = addPractice(before, key, 1, goalRef.current);
+      const after = addPractice(before, key, 1, goalRef.current, new Date(), itemId);
       commit({ ...daysRef.current, [key]: after }, key);
       if (after.met && !before?.met) {
         setJustMet(true);
@@ -141,10 +147,15 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setActive = useMemo(
-    () => (on: boolean) => {
-      active.current = Math.max(0, active.current + (on ? 1 : -1));
-      if (on) lastActivity.current = Date.now();
-      else save();
+    () => (itemId: string, on: boolean) => {
+      const i = active.current.lastIndexOf(itemId);
+      if (on) {
+        active.current = [...active.current, itemId];
+        lastActivity.current = Date.now();
+      } else {
+        if (i >= 0) active.current = active.current.filter((_, j) => j !== i);
+        save();
+      }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
@@ -197,11 +208,16 @@ export function PracticeProvider({ children }: { children: ReactNode }) {
         }
       },
       async importDays(list) {
-        const next = mergeDays(daysRef.current, list);
+        const cur = daysRef.current;
+        const next = mergeDays(cur, list);
+        const changed = Object.values(next).filter((d) => !sameDay(cur[d.date], d));
+        if (!changed.length) return 0;
         daysRef.current = next;
         setDays(next);
-        await store.putPracticeDays(Object.values(next));
+        await store.putPracticeDays(changed);
+        return changed.length;
       },
+      daysNow: () => daysRef.current,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [goalMinutes, today, todayDay, days, justMet, lockTracks, listeningId],
@@ -220,13 +236,13 @@ export function usePractice(): PracticeState {
   return v;
 }
 
-/** Count practice time while the calling screen is shown. */
-export function usePracticeTime() {
+/** Count practice time, for this song, while the calling screen is shown. */
+export function usePracticeTime(itemId: string) {
   const setActive = useContext(ActiveCtx);
   useEffect(() => {
-    setActive(true);
-    return () => setActive(false);
-  }, [setActive]);
+    setActive(itemId, true);
+    return () => setActive(itemId, false);
+  }, [setActive, itemId]);
 }
 
 export type TrackAccess =

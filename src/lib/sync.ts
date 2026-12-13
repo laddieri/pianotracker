@@ -4,6 +4,7 @@
 // which family it belongs to with its own long random token (no accounts, no email).
 import type { ProgressMap, ProgressRecord } from "../types";
 import { fieldTimes, ms } from "./progress";
+import { maxItems, type PracticeDay, type PracticeDays } from "./practice";
 
 const URL_ = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/+$/, "") ?? "";
 const KEY = (import.meta.env.VITE_SUPABASE_KEY as string | undefined) ?? "";
@@ -53,8 +54,11 @@ export class SyncError extends Error {
   }
 }
 
-/** Call one of the backend's functions (POST /rest/v1/rpc/<name>). */
-export async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
+/**
+ * Call one of the backend's functions (POST /rest/v1/rpc/<name>). keepalive lets a request made
+ * as the app goes to the background finish after it's gone (up to 64 KB).
+ */
+export async function rpc<T>(name: string, args: Record<string, unknown>, opts?: { keepalive?: boolean }): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${URL_}/rest/v1/rpc/${name}`, {
@@ -67,6 +71,7 @@ export async function rpc<T>(name: string, args: Record<string, unknown>): Promi
       },
       body: JSON.stringify(args),
       signal: AbortSignal.timeout(20000),
+      keepalive: !!opts?.keepalive,
     });
   } catch {
     throw new SyncError("offline", "No connection");
@@ -144,6 +149,82 @@ export function isSnapshot(x: unknown): x is Snapshot {
 export function isDevice(x: unknown): x is SyncDevice {
   const d = x as SyncDevice;
   return !!d && typeof d.token === "string" && typeof d.deviceId === "string" && (d.kind === "tablet" || d.kind === "phone");
+}
+
+// ---------- practice days (part 2) ----------
+
+/** One day of the server's practice table. */
+export interface PracticeRow {
+  date: string;
+  seconds: number;
+  goal_minutes: number;
+  met: boolean;
+  items: Record<string, number>;
+  updated_at?: string;
+}
+
+/** What the server is known to hold for each day (it only ever grows). */
+export type PracticeSnapshot = Record<string, { s: number; m: boolean; i: Record<string, number> }>;
+
+/** A local day as the server stores it ("listened" stays on the tablet). */
+export function toPracticeRow(d: PracticeDay): PracticeRow {
+  return {
+    date: d.date,
+    seconds: Math.round(d.seconds),
+    goal_minutes: d.goalMinutes,
+    met: d.met,
+    items: Object.fromEntries(Object.entries(d.items ?? {}).map(([k, v]) => [k, Math.round(v)])),
+  };
+}
+
+export function fromPracticeRow(r: PracticeRow): PracticeDay {
+  const items = r.items && Object.keys(r.items).length ? r.items : undefined;
+  return {
+    date: r.date,
+    seconds: r.seconds,
+    goalMinutes: r.goal_minutes,
+    met: r.met,
+    updatedAt: r.updated_at ? new Date(r.updated_at).toISOString() : new Date(0).toISOString(),
+    ...(items ? { items } : {}),
+  };
+}
+
+/**
+ * Add what the server now holds: the days it returned, and the days just sent (it keeps the
+ * larger of each count, so it holds at least those, even ones too old to come back).
+ */
+export function notePractice(snap: PracticeSnapshot, rows: PracticeRow[]): PracticeSnapshot {
+  const out = { ...snap };
+  for (const r of rows) {
+    const cur = out[r.date];
+    out[r.date] = {
+      s: Math.max(cur?.s ?? 0, r.seconds),
+      m: !!cur?.m || r.met,
+      i: maxItems(cur?.i, r.items) ?? {},
+    };
+  }
+  return out;
+}
+
+/** Local days holding more than the server is known to have: more time, a met goal, or more on a song. */
+export function practiceToPush(days: PracticeDays, snap: PracticeSnapshot): PracticeDay[] {
+  return Object.values(days).filter((d) => {
+    const s = snap[d.date];
+    if (!s) return d.seconds > 0 || d.met;
+    return (
+      Math.round(d.seconds) > s.s ||
+      (d.met && !s.m) ||
+      Object.entries(d.items ?? {}).some(([k, v]) => Math.round(v) > (s.i[k] ?? 0))
+    );
+  });
+}
+
+export function isPracticeSnapshot(x: unknown): x is PracticeSnapshot {
+  return (
+    !!x &&
+    typeof x === "object" &&
+    Object.values(x).every((v) => v && typeof v.s === "number" && typeof v.m === "boolean" && !!v.i && typeof v.i === "object")
+  );
 }
 
 /** "ABCDEFGH" → "ABCD-EFGH", easier to read out and type. */

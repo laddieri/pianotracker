@@ -3,7 +3,21 @@ import type { ProgressMap, ProgressRecord } from "../types";
 // @ts-expect-error: plain JS test helper, no types
 import { startBackend } from "../../scripts/pglite-backend.mjs";
 import { applyLearning, applyStar, mergeProgress, mergeRecord, restamp, sameProgress } from "./progress";
-import { changesToPush, formatCode, fromRow, snapshotOf, toRow, type ServerRow, type Snapshot } from "./sync";
+import {
+  changesToPush,
+  formatCode,
+  fromPracticeRow,
+  fromRow,
+  notePractice,
+  practiceToPush,
+  snapshotOf,
+  toPracticeRow,
+  toRow,
+  type PracticeRow,
+  type ServerRow,
+  type Snapshot,
+} from "./sync";
+import { addPractice, mergeDays, type PracticeDays } from "./practice";
 
 const t = (n: number) => new Date(Date.UTC(2026, 0, 1, 0, n)).toISOString();
 
@@ -69,9 +83,42 @@ describe("rows and snapshots", () => {
   });
 });
 
+describe("practice days", () => {
+  const day = (seconds: number, items: Record<string, number>, met = false) => ({
+    date: "2026-12-13",
+    seconds,
+    goalMinutes: 20,
+    met,
+    updatedAt: "2026-12-13T10:00:00.000Z",
+    items,
+  });
+  it("pushes a day until the server is known to hold as much", () => {
+    const days: PracticeDays = { "2026-12-13": day(120, { a: 120 }) };
+    expect(practiceToPush(days, {})).toHaveLength(1);
+    const snap = notePractice({}, [toPracticeRow(days["2026-12-13"])]);
+    expect(practiceToPush(days, snap)).toHaveLength(0);
+    // More time, a met goal, or more on one song: send again.
+    expect(practiceToPush({ "2026-12-13": day(121, { a: 121 }) }, snap)).toHaveLength(1);
+    expect(practiceToPush({ "2026-12-13": day(120, { a: 120 }, true) }, snap)).toHaveLength(1);
+    expect(practiceToPush({ "2026-12-13": day(120, { a: 60, b: 60 }) }, snap)).toHaveLength(1);
+  });
+  it("leaves the one-listen list on the tablet", () => {
+    expect(toPracticeRow({ ...day(5, {}), listened: ["a"] })).not.toHaveProperty("listened");
+  });
+});
+
 /** A device as the app runs it: local progress, a snapshot, and the sync round trip. */
 function device(backend: Awaited<ReturnType<typeof startBackend>>) {
   const d = { token: "", progress: {} as ProgressMap, snap: {} as Snapshot };
+  const p = { days: {} as PracticeDays, snap: {} };
+  async function syncPractice() {
+    const sent = practiceToPush(p.days, p.snap).map(toPracticeRow);
+    const res = await backend.rpc("sync_practice", { p_token: d.token, p_days: sent });
+    if (res.status !== 200) throw new Error(res.body.message);
+    p.days = mergeDays(p.days, (res.body as PracticeRow[]).map(fromPracticeRow));
+    p.snap = notePractice(notePractice(p.snap, sent), res.body);
+    return sent.length;
+  }
   async function sync() {
     const changes = changesToPush(d.progress, d.snap).map(toRow);
     const res = await backend.rpc("sync_progress", { p_token: d.token, p_changes: changes });
@@ -79,7 +126,7 @@ function device(backend: Awaited<ReturnType<typeof startBackend>>) {
     d.progress = mergeProgress(d.progress, (res.body as ServerRow[]).map(fromRow));
     d.snap = snapshotOf(res.body);
   }
-  return Object.assign(d, { sync });
+  return Object.assign(d, { sync, practice: p, syncPractice });
 }
 
 describe("backend (the real migration, in PGlite)", async () => {
@@ -132,8 +179,44 @@ describe("backend (the real migration, in PGlite)", async () => {
     expect(fromRow(rows[0])).toMatchObject({ starred: true, starredAt: t(5), learning: false });
   });
 
+  it("brings the tablet's practice time, per song, to the phone", async () => {
+    const tablet = device(backend);
+    const phone = device(backend);
+    tablet.token = (await backend.rpc("create_family", { p_kind: "tablet" })).body.token;
+    const code = (await backend.rpc("create_pairing_code", { p_token: tablet.token })).body.code;
+    phone.token = (await backend.rpc("redeem_pairing_code", { p_code: code, p_kind: "phone" })).body.token;
+
+    let today = addPractice(undefined, "2026-12-13", 600, 20, new Date(), "primer-c.u1.melanie-mouse");
+    tablet.practice.days = { "2026-12-12": addPractice(undefined, "2026-12-12", 300, 20), "2026-12-13": today };
+    expect(await tablet.syncPractice()).toBe(2); // older days (no songs) go up too
+    expect(await tablet.syncPractice()).toBe(0); // nothing new
+
+    today = addPractice(today, "2026-12-13", 700, 20, new Date(), "primer-c.u1.helen-hippo");
+    tablet.practice.days["2026-12-13"] = today;
+    expect(await tablet.syncPractice()).toBe(1);
+
+    expect(await phone.syncPractice()).toBe(0); // the phone has nothing to send
+    expect(phone.practice.days["2026-12-13"]).toMatchObject({
+      seconds: 1300,
+      met: true,
+      goalMinutes: 20,
+      items: { "primer-c.u1.melanie-mouse": 600, "primer-c.u1.helen-hippo": 700 },
+    });
+    expect(phone.practice.days["2026-12-12"].seconds).toBe(300);
+    expect(await phone.syncPractice()).toBe(0); // and stays quiet
+  });
+
+  it("never loses practice time: a shorter copy of a day changes nothing", async () => {
+    const tok = (await backend.rpc("create_family", { p_kind: "tablet" })).body.token;
+    const send = (row: Partial<PracticeRow>) =>
+      backend.rpc("sync_practice", { p_token: tok, p_days: [{ date: "2026-12-13", goal_minutes: 20, met: false, items: {}, seconds: 0, ...row }] });
+    await send({ seconds: 900, met: true, items: { a: 900 } });
+    const rows = (await send({ seconds: 100, items: { a: 50, b: 50 } })).body as PracticeRow[];
+    expect(rows[0]).toMatchObject({ seconds: 900, met: true, items: { a: 900, b: 50 } });
+  });
+
   it("keeps the tables out of reach of the public key", async () => {
-    for (const sql of ["select * from private.progress", "select * from private.devices", "select private.new_token()"]) {
+    for (const sql of ["select * from private.progress", "select * from private.devices", "select * from private.practice_days", "select private.new_token()"]) {
       await expect(backend.asAnon(sql)).rejects.toThrow(/permission denied/);
     }
     const bad = await backend.rpc("sync_progress", { p_token: "0".repeat(64), p_changes: [] });

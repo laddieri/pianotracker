@@ -1,17 +1,25 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { getSetting, setSetting } from "./db";
 import { useApp } from "./store";
+import { usePractice } from "./practiceTimer";
 import {
   changesToPush,
+  fromPracticeRow,
   fromRow,
   isDevice,
+  isPracticeSnapshot,
   isSnapshot,
+  notePractice,
+  practiceToPush,
   rpc,
   snapshotOf,
   SyncError,
   syncConfigured,
+  toPracticeRow,
   toRow,
   type DeviceInfo,
+  type PracticeRow,
+  type PracticeSnapshot,
   type DeviceKind,
   type ServerRow,
   type Snapshot,
@@ -44,7 +52,7 @@ interface SyncState {
   listDevices(): Promise<DeviceInfo[]>;
   /** Unlink a device (this one included). Progress on every device stays as it is. */
   removeDevice(id: string): Promise<void>;
-  syncNow(): Promise<void>;
+  syncNow(opts?: { keepalive?: boolean }): Promise<void>;
 }
 
 const Ctx = createContext<SyncState | null>(null);
@@ -60,6 +68,10 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   const deviceRef = useRef<SyncDevice | null>(null);
   const snapRef = useRef<Snapshot>({});
+  const practiceSnapRef = useRef<PracticeSnapshot>({});
+  const practice = usePractice();
+  const practiceRef = useRef(practice);
+  practiceRef.current = practice;
   const running = useRef(false);
   const again = useRef(false);
   const appRef = useRef(app);
@@ -67,13 +79,19 @@ export function SyncProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     (async () => {
-      const [m, d, s] = await Promise.all([getSetting<string>("deviceMode"), getSetting<unknown>("syncDevice"), getSetting<unknown>("syncSnapshot")]);
+      const [m, d, s, ps] = await Promise.all([
+        getSetting<string>("deviceMode"),
+        getSetting<unknown>("syncDevice"),
+        getSetting<unknown>("syncSnapshot"),
+        getSetting<unknown>("practiceSnapshot"),
+      ]);
       setModeState(m === "phone" ? "phone" : "tablet");
       if (syncConfigured && isDevice(d)) {
         deviceRef.current = d;
         setDevice(d);
       }
       snapRef.current = isSnapshot(s) ? s : {};
+      practiceSnapRef.current = isPracticeSnapshot(ps) ? ps : {};
       setLoaded(true);
     })();
   }, []);
@@ -81,11 +99,12 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const forget = useCallback(async (why: string | null) => {
     deviceRef.current = null;
     snapRef.current = {};
+    practiceSnapRef.current = {};
     setDevice(null);
     setStatus("idle");
     setLastSyncedAt(null);
     setMessage(why);
-    await Promise.all([setSetting("syncDevice", null), setSetting("syncSnapshot", {})]);
+    await Promise.all([setSetting("syncDevice", null), setSetting("syncSnapshot", {}), setSetting("practiceSnapshot", {})]);
   }, []);
 
   const fail = useCallback(
@@ -102,7 +121,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     [forget],
   );
 
-  const syncNow = useCallback(async () => {
+  const syncNow = useCallback(async (opts?: { keepalive?: boolean }) => {
     const d = deviceRef.current;
     if (!d || !appRef.current.ready) return;
     if (running.current) {
@@ -114,12 +133,28 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     try {
       do {
         again.current = false;
-        const changes = changesToPush(appRef.current.progressNow(), snapRef.current);
-        const rows = (await rpc<ServerRow[]>("sync_progress", { p_token: d.token, p_changes: changes.map(toRow) })) ?? [];
-        if (deviceRef.current !== d) return; // unlinked meanwhile
-        await appRef.current.mergeRemote(rows.map(fromRow));
-        snapRef.current = snapshotOf(rows);
-        await setSetting("syncSnapshot", snapRef.current);
+        const progressStep = async () => {
+          const changes = changesToPush(appRef.current.progressNow(), snapRef.current);
+          const rows = (await rpc<ServerRow[]>("sync_progress", { p_token: d.token, p_changes: changes.map(toRow) }, opts)) ?? [];
+          if (deviceRef.current !== d) return false; // unlinked meanwhile
+          await appRef.current.mergeRemote(rows.map(fromRow));
+          snapRef.current = snapshotOf(rows);
+          await setSetting("syncSnapshot", snapRef.current);
+          return true;
+        };
+        // Practice time: the tablet sends its newer days; every device gets the family's days.
+        const practiceStep = async () => {
+          const sent = practiceToPush(practiceRef.current.daysNow(), practiceSnapRef.current).map(toPracticeRow);
+          const days = (await rpc<PracticeRow[]>("sync_practice", { p_token: d.token, p_days: sent }, opts)) ?? [];
+          if (deviceRef.current !== d) return false;
+          await practiceRef.current.importDays(days.map(fromPracticeRow));
+          practiceSnapRef.current = notePractice(notePractice(practiceSnapRef.current, sent), days);
+          await setSetting("practiceSnapshot", practiceSnapRef.current);
+          return true;
+        };
+        // Going to the background, practice first: the page may be frozen before a second request.
+        const steps = opts?.keepalive ? [practiceStep, progressStep] : [progressStep, practiceStep];
+        for (const step of steps) if (!(await step())) return;
       } while (again.current);
       setStatus("idle");
       setMessage(null);
@@ -135,16 +170,18 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!device || !app.ready) return;
     syncNow();
-    const onVisible = () => document.visibilityState === "visible" && syncNow();
+    // Going to the background: send the last minutes of practice (keepalive lets it finish).
+    const onVisible = () => (document.visibilityState === "visible" ? syncNow() : syncNow({ keepalive: true }));
     const timer = window.setInterval(() => document.visibilityState === "visible" && syncNow(), SYNC_EVERY_MS);
     document.addEventListener("visibilitychange", onVisible);
-    window.addEventListener("focus", onVisible);
-    window.addEventListener("online", onVisible);
+    const onFocus = () => syncNow();
+    window.addEventListener("focus", onFocus);
+    window.addEventListener("online", onFocus);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
-      window.removeEventListener("focus", onVisible);
-      window.removeEventListener("online", onVisible);
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onFocus);
     };
   }, [device, app.ready, syncNow]);
 
@@ -152,14 +189,15 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!deviceRef.current || !app.ready) return;
     if (!changesToPush(app.progress, snapRef.current).length) return;
-    const t = window.setTimeout(syncNow, PUSH_DELAY_MS);
+    const t = window.setTimeout(() => syncNow(), PUSH_DELAY_MS);
     return () => window.clearTimeout(t);
   }, [app.progress, app.ready, syncNow]);
 
   const link = useCallback(async (r: { token: string; device_id: string }, kind: DeviceKind) => {
     const d: SyncDevice = { token: r.token, deviceId: r.device_id, kind, linkedAt: new Date().toISOString() };
     snapRef.current = {};
-    await Promise.all([setSetting("syncDevice", d), setSetting("syncSnapshot", {})]);
+    practiceSnapRef.current = {};
+    await Promise.all([setSetting("syncDevice", d), setSetting("syncSnapshot", {}), setSetting("practiceSnapshot", {})]);
     deviceRef.current = d;
     setMessage(null);
     setDevice(d); // the effect above runs the first sync, which uploads this device's progress

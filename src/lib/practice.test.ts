@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addListen, addPractice, dayKey, mergeDays, metDayCount, oneListenItemIds, streak, type PracticeDays } from "./practice";
+import { addDays, addListen, addPractice, dayKey, isValidDay, mergeDays, metDayCount, oneListenItemIds, songTotals, streak, type PracticeDays } from "./practice";
 import { getBook } from "./books";
 
 const met = (date: string) => ({ date, seconds: 1200, goalMinutes: 20, met: true, updatedAt: "" });
@@ -58,5 +58,45 @@ describe("one listen a day before the tracks unlock", () => {
     expect(d.listened).toEqual(["a"]);
     const merged = mergeDays({ "2026-12-12": d }, [{ ...d, listened: ["b"] }]);
     expect(merged["2026-12-12"].listened).toEqual(["a", "b"]);
+  });
+});
+
+describe("time per song", () => {
+  it("adds each second to the song that was open", () => {
+    let d = addPractice(undefined, "2026-12-13", 30, 20, new Date(), "a");
+    d = addPractice(d, "2026-12-13", 10, 20, new Date(), "b");
+    d = addPractice(d, "2026-12-13", 5, 20, new Date(), "a");
+    d = addPractice(d, "2026-12-13", 0, 20); // a goal change keeps the songs
+    expect(d.seconds).toBe(45);
+    expect(d.items).toEqual({ a: 35, b: 10 });
+    expect(addListen(d, "2026-12-13", "c", 20).items).toEqual({ a: 35, b: 10 });
+  });
+
+  it("merging two copies of a day keeps each song's longer time", () => {
+    const a = { ...addPractice(undefined, "2026-12-13", 100, 0, new Date(), "x"), items: { x: 100 } };
+    const b = { ...addPractice(undefined, "2026-12-13", 60, 0, new Date(), "y"), items: { x: 20, y: 40 } };
+    const m = mergeDays({ [a.date]: a }, [b])[a.date];
+    expect(m.seconds).toBe(100);
+    expect(m.items).toEqual({ x: 100, y: 40 });
+  });
+
+  it("totals songs over a period, most first", () => {
+    const days = {
+      "2026-12-11": { date: "2026-12-11", seconds: 60, goalMinutes: 0, met: false, updatedAt: "", items: { a: 60 } },
+      "2026-12-12": { date: "2026-12-12", seconds: 90, goalMinutes: 0, met: false, updatedAt: "", items: { a: 30, b: 60 } },
+      "2026-12-13": { date: "2026-12-13", seconds: 500, goalMinutes: 0, met: false, updatedAt: "", items: { c: 500 } },
+    };
+    expect(songTotals(days, "2026-12-11", "2026-12-12")).toEqual([
+      { itemId: "a", seconds: 90 },
+      { itemId: "b", seconds: 60 },
+    ]);
+  });
+
+  it("backups with and without songs are valid; bad song times are not", () => {
+    const base = { date: "2026-12-13", seconds: 1, goalMinutes: 0, met: false, updatedAt: "x" };
+    expect(isValidDay(base)).toBe(true);
+    expect(isValidDay({ ...base, items: { a: 3 } })).toBe(true);
+    expect(isValidDay({ ...base, items: { a: "3" } })).toBe(false);
+    expect(isValidDay({ ...base, items: [1] })).toBe(false);
   });
 });
