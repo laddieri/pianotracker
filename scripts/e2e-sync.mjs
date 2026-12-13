@@ -111,7 +111,7 @@ try {
   await pin(phone, "4321");
   await phone.getByRole("heading", { name: "Dad tools" }).waitFor();
   await phone.getByRole("button", { name: "Use as Dad's phone" }).click();
-  await phone.getByRole("heading", { name: "⭐ Stars" }).waitFor();
+  await phone.getByRole("button", { name: "⭐ Stars", pressed: true }).waitFor();
 
   step("phone: type the code (lower case, no dash) → linked; sees the tablet's star and tick");
   await phone.getByLabel("Link code").fill(code.replace("-", "").toLowerCase());
@@ -155,8 +155,37 @@ try {
 
   step("reload: both stay linked; the phone opens straight to the star list");
   await phone.reload();
-  await phone.getByRole("heading", { name: "⭐ Stars" }).waitFor();
+  await phone.getByRole("button", { name: "⭐ Stars", pressed: true }).waitFor();
   await row(phone, song1).getByRole("button", { name: `Unstar ${song1}` }).waitFor();
+
+  step("practice on the tablet, per song → the phone's Practice tab");
+  // Fake timers that still run in real time; runFor() jumps ahead, firing the app's 1 s ticks.
+  await tablet.clock.install();
+  await tablet.goto(URL);
+  await tablet.reload();
+  await row(tablet, song1).locator(".item-open").click();
+  await tablet.getByRole("button", { name: "I'm learning it" }).or(tablet.getByLabel("Star earned")).first().waitFor();
+  await tablet.clock.runFor(3 * 60_000 + 5_000);
+  await tablet.goBack();
+  await row(tablet, song3).locator(".item-open").click();
+  await tablet.getByRole("button", { name: "I'm learning it" }).waitFor();
+  await tablet.clock.runFor(2 * 60_000 + 5_000);
+  await tablet.goBack();
+  await tablet.locator(".book-title").waitFor();
+  await refocus(tablet);
+  await tablet.clock.runFor(3_000);
+  await refocus(phone);
+  await phone.getByRole("button", { name: "⏱ Practice" }).click();
+  const today = phone.locator(".stat", { hasText: "Today" });
+  await today.locator(".stat-value", { hasText: /^5$/ }).waitFor();
+  const detail = phone.locator(".day-detail");
+  await detail.locator(".song-bars li", { hasText: song1 }).getByText("3 min").waitFor();
+  await detail.locator(".song-bars li", { hasText: song3 }).getByText("2 min").waitFor();
+  const bySong = phone.locator(".card", { hasText: "By song" });
+  if ((await bySong.locator(".sb-title").first().innerText()) !== song1) throw new Error("most-practised song should come first");
+  await phone.screenshot({ path: join(shots, "sync-phone-practice.png"), fullPage: true });
+  await phone.getByRole("button", { name: "⭐ Stars" }).click();
+  await row(phone, song1).waitFor();
 
   step("tablet unlinks the phone → the phone says so and stops syncing");
   await longPress(tablet, tablet.locator(".book-title"));

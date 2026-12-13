@@ -52,15 +52,15 @@ function Routes() {
 export function App() {
   return (
     <AppProvider>
-      <SyncProvider>
-        <DadProvider>
-          <PracticeProvider>
+      <DadProvider>
+        <PracticeProvider>
+          <SyncProvider>
             <Routes />
             <GoalMetBanner />
             <PinPad />
-          </PracticeProvider>
-        </DadProvider>
-      </SyncProvider>
+          </SyncProvider>
+        </PracticeProvider>
+      </DadProvider>
     </AppProvider>
   );
 }

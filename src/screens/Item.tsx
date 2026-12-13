@@ -43,7 +43,7 @@ export function ItemScreen({ itemId, fromWarmup = false }: { itemId: string; fro
   const trackPage = useRef<number | null>(null);
   const longPress = useLongPress(() => !dad.active && dad.openPrompt());
   useWakeLock(true);
-  usePracticeTime();
+  usePracticeTime(itemId);
 
   const hasTrack = !!ref?.item.track && !!ref && !!bookStates[ref.book.id]?.tracks[itemId];
   const track = useStoredFileUrl(hasTrack && ref ? trackKey(ref.book.id, itemId) : undefined);
