@@ -13,21 +13,27 @@ import { PinPad } from "./components/PinPad";
 import { useFullscreenOnTap } from "./lib/fullscreen";
 import { PracticeProvider } from "./lib/practiceTimer";
 import { GoalMetBanner } from "./components/PracticeRing";
+import { SyncProvider, useSync } from "./lib/syncProvider";
+import { PhoneHome } from "./screens/Phone";
 
 function Routes() {
   const route = useRoute();
   const { ready, settings } = useApp();
   const dad = useDad();
+  const sync = useSync();
   const isDadRoute = route[0] === "dad";
+  const phone = sync.mode === "phone";
   // Not on Dad tools: the file picker and downloads need the normal screen.
-  useFullscreenOnTap(settings.autoFullscreen && !isDadRoute);
+  useFullscreenOnTap(settings.autoFullscreen && !isDadRoute && !phone);
 
   // Dad screens need Dad mode; when it times out, fall back to Home.
   useEffect(() => {
-    if (isDadRoute && !dad.active) go();
-  }, [isDadRoute, dad.active]);
+    if (isDadRoute && (!dad.active || phone)) go();
+  }, [isDadRoute, dad.active, phone]);
 
-  if (!ready) return <div className="page-msg">Loading…</div>;
+  if (!ready || !sync.loaded) return <div className="page-msg">Loading…</div>;
+  // Dad's phone: only the star list (no books, no PIN, no Dad tools).
+  if (phone) return <PhoneHome />;
 
   if (isDadRoute) {
     if (!dad.active) return null;
@@ -46,13 +52,15 @@ function Routes() {
 export function App() {
   return (
     <AppProvider>
-      <DadProvider>
-        <PracticeProvider>
-          <Routes />
-          <GoalMetBanner />
-          <PinPad />
-        </PracticeProvider>
-      </DadProvider>
+      <SyncProvider>
+        <DadProvider>
+          <PracticeProvider>
+            <Routes />
+            <GoalMetBanner />
+            <PinPad />
+          </PracticeProvider>
+        </DadProvider>
+      </SyncProvider>
     </AppProvider>
   );
 }

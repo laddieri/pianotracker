@@ -39,21 +39,27 @@ function base(itemId: string, prev?: ProgressRecord): ProgressRecord {
 export function applyLearning(itemId: string, learning: boolean, prev?: ProgressRecord): ProgressRecord | null {
   if (prev?.starred) return null;
   if ((prev?.learning ?? false) === learning) return null;
-  return { ...base(itemId, prev), learning, updatedAt: now(), updatedBy: "child" };
+  const t = now();
+  return { ...base(itemId, prev), learning, learningAt: t, updatedAt: t, updatedBy: "child" };
 }
 
 /** Dad stars/unstars. Starring implies learning. */
 export function applyStar(itemId: string, starred: boolean, prev?: ProgressRecord): ProgressRecord | null {
   if ((prev?.starred ?? false) === starred) return null;
+  const t = now();
   const r = base(itemId, prev);
   r.starred = starred;
+  r.starAt = t;
   if (starred) {
-    r.learning = true;
-    r.starredAt = now();
+    if (!r.learning) {
+      r.learning = true;
+      r.learningAt = t;
+    }
+    r.starredAt = t;
   } else {
     delete r.starredAt;
   }
-  r.updatedAt = now();
+  r.updatedAt = t;
   r.updatedBy = "dad";
   return r;
 }
@@ -70,22 +76,84 @@ export function applySpeed(itemId: string, speed: number, prev?: ProgressRecord)
 }
 
 /**
- * Merge two versions of one record (SPEC §8 conflict rule, used by import and v2 sync):
- * latest updatedAt wins, except a star set by Dad is never undone by a child-side write.
+ * Reset or "Replace everything": the new state as a fresh change to every field, so it also
+ * wins over older stars and ticks on a synced phone (instead of them coming back at the next sync).
+ */
+export function restamp(itemId: string, rec: ProgressRecord | undefined, by: ProgressRecord["updatedBy"] = "dad"): ProgressRecord {
+  const t = now();
+  const starred = rec?.starred ?? false;
+  return {
+    itemId,
+    learning: rec?.learning ?? false,
+    learningAt: t,
+    starred,
+    ...(starred ? { starredAt: rec?.starredAt ?? t } : {}),
+    starAt: t,
+    ...(rec?.lastSpeed !== undefined ? { lastSpeed: rec.lastSpeed } : {}),
+    updatedAt: t,
+    updatedBy: by,
+  };
+}
+
+/**
+ * When each field last changed. Records saved before phone sync have only updatedAt: a Dad
+ * write then counts as a star change, and only a starred child record has a star time (its
+ * starredAt), so an old child-side record never takes a star away.
+ */
+export function fieldTimes(r: ProgressRecord): { learningAt: string; starAt: string } {
+  return {
+    learningAt: r.learningAt ?? r.updatedAt,
+    starAt: r.starAt ?? (r.updatedBy === "dad" ? r.updatedAt : r.starred ? (r.starredAt ?? r.updatedAt) : ""),
+  };
+}
+
+/** An ISO time as milliseconds; a missing or bad time is 0 (older than anything). */
+export function ms(t: string | null | undefined): number {
+  return (t && Date.parse(t)) || 0;
+}
+
+/**
+ * Merge two versions of one record (import and phone sync). Each field has one owner, and the
+ * newer change to it wins: "learning" is hers, the star is Dad's. So a star is never undone by
+ * her ticks, and a newer unstar from Dad does win (SPEC §8, made per field). Ties keep `a`,
+ * except that a star given at the same moment wins.
  */
 export function mergeRecord(a: ProgressRecord | undefined, b: ProgressRecord | undefined): ProgressRecord | undefined {
   if (!a) return b;
   if (!b) return a;
-  const [older, newer] = a.updatedAt <= b.updatedAt ? [a, b] : [b, a];
-  const out: ProgressRecord = { ...newer };
-  if (older.starred && older.updatedBy === "dad" && !newer.starred && newer.updatedBy === "child") {
-    out.starred = true;
-    out.learning = true;
-    out.starredAt = older.starredAt;
-  }
-  // Keep a local speed if the winner has none.
-  if (out.lastSpeed === undefined && older.lastSpeed !== undefined) out.lastSpeed = older.lastSpeed;
-  return out;
+  const ta = fieldTimes(a);
+  const tb = fieldTimes(b);
+  const L = ms(tb.learningAt) > ms(ta.learningAt) ? b : a;
+  const S = ms(tb.starAt) > ms(ta.starAt) || (ms(tb.starAt) === ms(ta.starAt) && b.starred && !a.starred) ? b : a;
+  const learningAt = L === a ? ta.learningAt : tb.learningAt;
+  const starAt = S === a ? ta.starAt : tb.starAt;
+  const newer = a.updatedAt >= b.updatedAt ? a : b;
+  const lastSpeed = a.lastSpeed ?? b.lastSpeed;
+  return {
+    itemId: a.itemId,
+    learning: L.learning,
+    ...(learningAt ? { learningAt } : {}),
+    starred: S.starred,
+    ...(S.starred && S.starredAt ? { starredAt: S.starredAt } : {}),
+    ...(starAt ? { starAt } : {}),
+    ...(lastSpeed !== undefined ? { lastSpeed } : {}),
+    updatedAt: newer.updatedAt,
+    updatedBy: newer.updatedBy,
+  };
+}
+
+/** Do two records say the same thing (ignoring speed and bookkeeping)? */
+export function sameProgress(a: ProgressRecord | undefined, b: ProgressRecord | undefined): boolean {
+  if (!a || !b) return a === b;
+  const ta = fieldTimes(a);
+  const tb = fieldTimes(b);
+  return (
+    a.learning === b.learning &&
+    a.starred === b.starred &&
+    ms(a.starredAt) === ms(b.starredAt) &&
+    ms(ta.learningAt) === ms(tb.learningAt) &&
+    ms(ta.starAt) === ms(tb.starAt)
+  );
 }
 
 export function mergeProgress(local: ProgressMap, incoming: ProgressRecord[]): ProgressMap {
@@ -107,6 +175,8 @@ export function isValidRecord(r: unknown): r is ProgressRecord {
     typeof o.updatedAt === "string" &&
     (o.updatedBy === "child" || o.updatedBy === "dad") &&
     (o.lastSpeed === undefined || typeof o.lastSpeed === "number") &&
-    (o.starredAt === undefined || typeof o.starredAt === "string")
+    (o.starredAt === undefined || typeof o.starredAt === "string") &&
+    (o.learningAt === undefined || typeof o.learningAt === "string") &&
+    (o.starAt === undefined || typeof o.starAt === "string")
   );
 }

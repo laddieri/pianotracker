@@ -1,0 +1,184 @@
+// End-to-end test of phone sync: a tablet and a phone (two browsers) linked through the real
+// migration running in PGlite (scripts/pglite-backend.mjs), standing in for Supabase. Builds
+// its own copy of the app (dist-sync/) with a fake backend address. Usage: npm run e2e:sync
+import { execFileSync, spawn } from "node:child_process";
+import { createRequire } from "node:module";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { startBackend } from "./pglite-backend.mjs";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+const root = join(import.meta.dirname, "..");
+const shots = process.env.SHOTS_DIR ?? join(root, "test-results");
+mkdirSync(shots, { recursive: true });
+const PORT = 4180;
+const URL = `http://localhost:${PORT}/`;
+const API = "https://sync.test";
+const vite = join(root, "node_modules", ".bin", "vite");
+
+console.log("building with a test backend…");
+execFileSync(vite, ["build", "--outDir", "dist-sync", "--logLevel", "warn"], {
+  cwd: root,
+  stdio: "inherit",
+  env: { ...process.env, VITE_SUPABASE_URL: API, VITE_SUPABASE_KEY: "sb_publishable_test" },
+});
+const backend = await startBackend();
+const server = spawn(vite, ["preview", "--outDir", "dist-sync", "--port", String(PORT), "--strictPort"], { cwd: root, stdio: "pipe" });
+await new Promise((res, rej) => {
+  server.stdout.on("data", (d) => String(d).includes("Local") && res());
+  server.on("exit", (c) => rej(new Error("preview exited " + c)));
+});
+
+const browser = await chromium.launch();
+const errors = [];
+let offline = false;
+const calls = [];
+async function device(viewport) {
+  // Service workers off, so every request reaches the route below.
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: true, serviceWorkers: "block" });
+  await ctx.route(`${API}/**`, async (route) => {
+    const req = route.request();
+    if (offline) return route.abort("internetdisconnected");
+    if (req.headers().apikey !== "sb_publishable_test" || req.headers().authorization) return route.fulfill({ status: 401, body: "{}" });
+    const name = new globalThis.URL(req.url()).pathname.split("/").pop();
+    calls.push(name);
+    const { status, body } = await backend.rpc(name, req.postDataJSON() ?? {});
+    await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+  });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(15000);
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("dialog", (d) => d.accept());
+  await page.addInitScript(() => (Element.prototype.requestFullscreen = () => Promise.resolve()));
+  return page;
+}
+const step = (s) => console.log("•", s);
+async function longPress(page, locator) {
+  const box = await locator.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(1000);
+  await page.mouse.up();
+}
+async function pin(page, digits) {
+  for (const d of digits) await page.locator(".keys button", { hasText: new RegExp(`^${d}$`) }).click();
+}
+/** Tick "I'm learning it" on the open song, and let the save finish before moving on. */
+async function tickLearning(page) {
+  await page.getByRole("button", { name: "I'm learning it" }).click();
+  await page.locator(".learning-btn[aria-pressed=true]").waitFor();
+  await page.waitForTimeout(300);
+}
+/** Bring the app back on screen: it syncs then (as on a real device when it's opened again). */
+const refocus = (page) => page.evaluate(() => window.dispatchEvent(new Event("focus")));
+const row = (page, title) => page.locator(".item-row", { has: page.locator(".item-title", { hasText: new RegExp(`^${title}$`) }) });
+
+try {
+  const tablet = await device({ width: 800, height: 1280 });
+  const phone = await device({ width: 412, height: 915 });
+
+  step("tablet: progress from before sync (one star, one learning tick)");
+  await tablet.goto(URL);
+  await tablet.locator(".book-title", { hasText: "Primer C" }).waitFor();
+  await longPress(tablet, tablet.locator(".book-title"));
+  await pin(tablet, "1234");
+  await pin(tablet, "1234");
+  await tablet.getByText("Dad mode").waitFor();
+  const [song1, song2, song3] = await tablet.locator(".unit .item-title").allInnerTexts();
+  await row(tablet, song1).getByRole("button", { name: `Star ${song1}` }).click();
+  await row(tablet, song2).locator(".item-open").click();
+  await tickLearning(tablet);
+  await tablet.goto(URL);
+  await row(tablet, song2).locator(".ic.learning").waitFor();
+
+  step("tablet: Dad tools → Phone sync → start syncing (uploads that progress)");
+  await longPress(tablet, tablet.locator(".book-title"));
+  await pin(tablet, "1234");
+  await tablet.getByRole("button", { name: "Dad tools" }).click();
+  await tablet.getByRole("heading", { name: "📱 Phone sync" }).waitFor();
+  await tablet.getByRole("button", { name: "Start syncing from this tablet" }).click();
+  await tablet.getByText(/^Synced just now$/).waitFor();
+  await tablet.getByRole("button", { name: "Add a device" }).click();
+  const code = (await tablet.locator(".pair-code").innerText()).trim();
+  if (!/^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(code)) throw new Error("bad code shown: " + code);
+  await tablet.screenshot({ path: join(shots, "sync-tablet-code.png") });
+
+  step("phone: Home → 'Setting up Dad's phone?' → PIN → Dad tools → use as Dad's phone");
+  await phone.goto(URL);
+  await phone.getByRole("button", { name: /Setting up Dad's phone/ }).click();
+  await pin(phone, "4321");
+  await pin(phone, "4321");
+  await phone.getByRole("heading", { name: "Dad tools" }).waitFor();
+  await phone.getByRole("button", { name: "Use as Dad's phone" }).click();
+  await phone.getByRole("heading", { name: "⭐ Stars" }).waitFor();
+
+  step("phone: type the code (lower case, no dash) → linked; sees the tablet's star and tick");
+  await phone.getByLabel("Link code").fill(code.replace("-", "").toLowerCase());
+  await phone.getByRole("button", { name: "Link" }).click();
+  await phone.getByText(/^Synced just now$/).waitFor();
+  await row(phone, song1).getByRole("button", { name: `Unstar ${song1}` }).waitFor();
+  await row(phone, song2).getByText("Learning").waitFor();
+  if ((await phone.locator("canvas, audio").count()) !== 0) throw new Error("phone should show no music");
+
+  step("phone: star a song → tablet gets it when it's back on screen");
+  await row(phone, song2).getByRole("button", { name: `Star ${song2}` }).click();
+  await row(phone, song2).getByRole("button", { name: `Unstar ${song2}` }).waitFor();
+  await phone.waitForFunction(() => document.querySelector(".sync-line")?.textContent === "Synced just now");
+  await phone.waitForTimeout(2000); // the push goes out 1.5 s after the tap
+  await tablet.goto(URL); // she's on Home (not in Dad mode)
+  await refocus(tablet);
+  await row(tablet, song2).locator(".ic.star").waitFor();
+  await tablet.screenshot({ path: join(shots, "sync-tablet-home.png") });
+
+  step("her tick on the tablet and Dad's unstar on the phone both land");
+  await row(tablet, song3).locator(".item-open").click();
+  await tickLearning(tablet);
+  await tablet.goto(URL);
+  await row(phone, song1).getByRole("button", { name: `Unstar ${song1}` }).click(); // confirm() accepted
+  await tablet.waitForTimeout(2000);
+  await refocus(tablet);
+  await refocus(phone);
+  await row(phone, song3).getByText("Learning").waitFor();
+  await row(tablet, song1).locator(".ic.learning").waitFor();
+  await phone.screenshot({ path: join(shots, "sync-phone.png"), fullPage: true });
+
+  step("offline: the phone keeps the star and sends it once back online");
+  offline = true;
+  await row(phone, song1).getByRole("button", { name: `Star ${song1}` }).click();
+  await phone.getByText(/^Offline/).waitFor();
+  offline = false;
+  await phone.evaluate(() => window.dispatchEvent(new Event("online")));
+  await phone.getByText(/^Synced just now$/).waitFor();
+  await refocus(tablet);
+  await row(tablet, song1).locator(".ic.star").waitFor();
+
+  step("reload: both stay linked; the phone opens straight to the star list");
+  await phone.reload();
+  await phone.getByRole("heading", { name: "⭐ Stars" }).waitFor();
+  await row(phone, song1).getByRole("button", { name: `Unstar ${song1}` }).waitFor();
+
+  step("tablet unlinks the phone → the phone says so and stops syncing");
+  await longPress(tablet, tablet.locator(".book-title"));
+  await pin(tablet, "1234");
+  await tablet.getByRole("button", { name: "Dad tools" }).click();
+  await tablet.locator(".device-list li", { hasText: "Phone" }).getByRole("button", { name: "Unlink" }).click();
+  await tablet.locator(".device-list li", { hasText: "Phone" }).waitFor({ state: "detached" });
+  await refocus(phone);
+  await phone.getByText(/This device was unlinked/).waitFor();
+  await phone.getByLabel("Link code").waitFor();
+  await row(phone, song1).getByRole("button", { name: `Unstar ${song1}` }).waitFor(); // its copy stays
+
+  step("phone can go back to being a tablet");
+  await phone.getByRole("button", { name: "Use as the piano tablet instead" }).click();
+  await phone.locator(".book-title").waitFor();
+
+  if (errors.length) throw new Error("page errors:\n" + errors.join("\n"));
+  console.log(`\nSYNC E2E PASSED (${calls.length} backend calls)`);
+} catch (e) {
+  console.error("\nSYNC E2E FAILED:", e);
+  process.exitCode = 1;
+} finally {
+  await browser.close();
+  server.kill();
+}

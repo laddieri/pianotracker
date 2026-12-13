@@ -40,6 +40,10 @@ export type ProgressRecord = {
   learning: boolean;
   starred: boolean;
   starredAt?: string;
+  /** When "learning" last changed (her field). Missing on records saved before phone sync. */
+  learningAt?: string;
+  /** When the star was last given or taken away (Dad's field). Missing on older records. */
+  starAt?: string;
   lastSpeed?: number; // 0.5–1.0, local convenience (not synced)
   updatedAt: string;
   updatedBy: "child" | "dad";

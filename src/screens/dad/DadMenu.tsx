@@ -11,6 +11,7 @@ import { mergeProgress } from "../../lib/progress";
 import { usePractice } from "../../lib/practiceTimer";
 import { addDays } from "../../lib/practice";
 import type { ParsedExport } from "../../lib/backup";
+import { SyncCard } from "../../components/SyncCard";
 
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -52,7 +53,7 @@ export function DadMenu() {
   const applyImport = async (mode: "merge" | "replace") => {
     if (!pending) return;
     const records = mode === "replace" ? pending.records : Object.values(mergeProgress(app.progress, pending.records));
-    await app.replaceProgress(records);
+    await app.replaceProgress(records, { asNewChange: mode === "replace" });
     if (pending.warmupItemIds && (mode === "replace" || app.settings.warmupItemIds.length === 0)) {
       await app.setWarmup(pending.warmupItemIds);
     }
@@ -72,7 +73,7 @@ export function DadMenu() {
     if (!confirm) return;
     if (confirm.kind === "reset") {
       doExport();
-      await app.replaceProgress([]);
+      await app.replaceProgress([], { asNewChange: true });
       setMsg("Progress reset. A backup file was downloaded first.");
     } else {
       await removeBookFiles(confirm.bookId);
@@ -101,6 +102,8 @@ export function DadMenu() {
 
       <div className="dad-body">
         {msg && <div className="notice">{msg}</div>}
+
+        <SyncCard />
 
         <section className="card">
           <h2>Books</h2>
