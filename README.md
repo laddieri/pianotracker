@@ -158,6 +158,14 @@ calls it.
   track take turns: Play stops the metronome, and starting the metronome pauses the music.
   While it ticks, the volume slider (shown in orange) sets the metronome's own volume. Tempo and
   volume are one setting each for every song (`src/lib/metronome.ts`).
+- **My Piano Journey:** the button under the book title on Home opens a map like the paper one on
+  the fridge: each book (Primer C, Primer D, in book order) is a winding road with a numbered stop
+  per unit. A stop is colored in gold once both of the unit's songs are starred, and two little
+  stars under it fill in song by song. The road turns orange as far as every stop is colored in,
+  "You are here" marks the first unfinished unit of the current book, and the book after the last
+  one (Blast Off Bridge) shows as "Coming up". Tap a stop to see its songs and open one. Stops
+  colored in since she last looked color in as she watches, once (`journeySeen` setting; see
+  `src/lib/journey.ts`). It only shows the stars; there's nothing to change on it.
 - **Bigger music:** the white margins around each page are trimmed away (on by default; Dad
   tools → Other to switch off). The printed area is found from a small render of each page
   (`src/lib/trim.ts`), and all pages of a song share one trim box so they show at the same size.

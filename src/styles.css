@@ -935,3 +935,100 @@ button:disabled { opacity: 0.45; cursor: default; }
 .phone-settings .goal-row { display: flex; align-items: center; gap: 10px; margin: 10px 0; }
 .phone-settings .ps-label { font-weight: 700; flex: 1; }
 .phone-settings .goal-value { min-width: 64px; text-align: center; font-weight: 700; }
+
+/* ---------- My Piano Journey ---------- */
+.journey-btn {
+  margin-top: 12px;
+  min-height: 52px;
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 2px solid var(--gold);
+  background: #fffbeb;
+  color: #92400e;
+  font-family: var(--heading);
+  font-size: 1.15rem;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.journey-btn:active { transform: translateY(2px); }
+.journey { min-height: 100dvh; background: #fbf7ee; }
+.journey > .topbar { position: sticky; top: 0; z-index: 5; }
+.journey-body { max-width: 900px; margin: 0 auto; padding: 16px 14px 48px; }
+.leg {
+  background: #fff;
+  border: 2px solid var(--line);
+  border-radius: 24px;
+  padding: 14px 12px 10px;
+  margin-bottom: 18px;
+  scroll-margin-top: 84px;
+}
+.leg.main { border-color: var(--gold); }
+.leg h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 1.5rem; padding: 0 6px; }
+.leg h2 .tag {
+  font-family: var(--body);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--orange);
+  background: var(--orange-soft);
+  border-radius: 999px;
+  padding: 3px 10px;
+}
+.leg-count { margin-left: auto; font-family: var(--body); font-size: 1rem; font-weight: 700; color: var(--muted); }
+.journey-map { display: block; width: 100%; height: auto; overflow: visible; }
+.journey-map text { font-family: var(--heading); text-anchor: middle; dominant-baseline: middle; }
+
+/* The road: a wide grey band with a dashed centre line; the traveled part is orange. */
+.journey-map .road { fill: none; stroke: #e2ddd0; stroke-width: 34; stroke-linecap: round; stroke-linejoin: round; }
+.journey-map .road-line { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 14 14; stroke-linecap: round; }
+.journey-map .road.done { stroke: #fdba74; }
+.journey-map .start circle { fill: var(--navy); }
+.journey-map .start text { fill: var(--navy); font-size: 22px; font-weight: 600; }
+.journey-map .finish line { stroke: #78716c; stroke-width: 5; stroke-linecap: round; }
+.journey-map .finish path { fill: #cbd5e1; }
+.journey-map .finish.done path { fill: var(--orange); }
+.journey-map .finish text { fill: var(--orange); font-size: 24px; font-weight: 600; }
+
+.journey-map .stop { cursor: pointer; outline: none; }
+.journey-map .stop-ring { fill: #fff; stroke: #94a3b8; stroke-width: 5; }
+.journey-map .stop-fill { fill: var(--gold); opacity: 0; transform: scale(0.2); transform-box: fill-box; transform-origin: center; }
+.journey-map .stop.done .stop-ring { stroke: #b45309; }
+.journey-map .stop.done .stop-fill { opacity: 1; transform: none; }
+.journey-map .stop-num { fill: #475569; font-size: 40px; font-weight: 600; pointer-events: none; }
+.journey-map .stop.done .stop-num { fill: #422006; }
+.journey-map .stop.here .stop-ring { stroke: var(--orange); stroke-width: 7; }
+.journey-map .stop.picked .stop-ring,
+.journey-map .stop:focus-visible .stop-ring { stroke: var(--navy); stroke-width: 8; }
+.journey-map .pip { fill: #fff; stroke: #cbd5e1; stroke-width: 2.5; stroke-linejoin: round; }
+.journey-map .pip.on { fill: var(--gold); stroke: #b45309; }
+.journey-map .here-tag rect, .journey-map .here-tag path { fill: var(--orange); }
+.journey-map .here-tag text { fill: #fff; font-size: 22px; font-weight: 600; }
+.journey-map .here-pulse { fill: var(--orange); opacity: 0.18; transform-box: fill-box; transform-origin: center; animation: here-pulse 1.8s ease-in-out infinite; }
+@keyframes here-pulse { 50% { transform: scale(1.15); opacity: 0.06; } }
+
+/* Colored in since she last looked: the gold fills in from the middle, one stop after another. */
+.journey-map .stop.fresh .stop-fill { animation: color-in 0.9s cubic-bezier(0.3, 1.4, 0.5, 1) both; animation-delay: calc(0.4s + var(--i, 0) * 0.5s); }
+.journey-map .stop-burst { fill: none; stroke: var(--gold); stroke-width: 6; opacity: 0; transform-box: fill-box; transform-origin: center; animation: burst 0.9s ease-out both; animation-delay: calc(0.9s + var(--i, 0) * 0.5s); }
+@keyframes color-in { from { opacity: 1; transform: scale(0.2); } to { opacity: 1; transform: none; } }
+@keyframes burst { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
+@media (prefers-reduced-motion: reduce) {
+  .journey-map .stop.fresh .stop-fill, .journey-map .stop-burst, .journey-map .here-pulse { animation: none; }
+}
+
+.stop-card { border-top: 2px solid var(--line); margin: 6px 4px 0; padding-top: 8px; }
+.stop-card h3 { font-size: 1.2rem; margin: 0 0 4px; }
+.stop-card h3 .muted { font-family: var(--body); font-size: 1rem; font-weight: 600; }
+.stop-card ul { list-style: none; margin: 0; padding: 0; }
+.stop-card li + li { border-top: 1px solid var(--line); }
+.journey-next {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 2px dashed #cbd5e1;
+  border-radius: 24px;
+  padding: 16px 20px;
+  background: #fff;
+}
+.journey-next .jn-icon { font-size: 2rem; }
+.journey-next b { display: block; font-family: var(--heading); font-size: 1.3rem; font-weight: 600; color: var(--navy); }

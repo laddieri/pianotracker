@@ -105,6 +105,9 @@ export function Home({ bookId }: { bookId?: string }) {
           {shortTitle(book)}
         </h1>
         <p className="subtitle">{isMain ? "My Book" : "Another book"}</p>
+        <button className="journey-btn" onClick={() => go("journey")}>
+          <span aria-hidden>🗺️</span> My Piano Journey
+        </button>
         {dad.active && (
           <div className="dad-bar">
             <span>Dad mode</span>
