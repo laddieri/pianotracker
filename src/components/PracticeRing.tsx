@@ -12,7 +12,7 @@ export function PracticeRing({ where }: { where: "item" | "home" }) {
   const label = p.todayMet ? `Goal met! ${mins} minutes today` : `${mins} of ${p.goalMinutes} minutes today`;
   const extra = p.streak > 1 ? `🔥 ${p.streak} days in a row` : p.metDays > 0 ? `⭐ Goal met on ${p.metDays} ${p.metDays === 1 ? "day" : "days"}` : null;
   return (
-    <div className={`practice-ring ${where}${p.todayMet ? " met" : ""}`} role="status" aria-label={label}>
+    <div className={`practice-ring on-${where}${p.todayMet ? " met" : ""}`} role="status" aria-label={label}>
       <div className="pr-dial">
         <svg viewBox="0 0 64 64" aria-hidden>
           <circle className="pr-bg" cx="32" cy="32" r={R} />

@@ -535,8 +535,8 @@ button:disabled { opacity: 0.45; cursor: default; }
   pointer-events: none; /* an overlay: swipes and taps go through to the page */
   z-index: 4;
 }
-.practice-ring.item { position: absolute; left: 12px; bottom: 12px; }
-.practice-ring.home { position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); }
+.practice-ring.on-item { position: absolute; left: 12px; bottom: 12px; }
+.practice-ring.on-home { position: fixed; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); }
 .pr-dial { position: relative; width: 52px; height: 52px; flex: none; }
 .pr-dial svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .pr-bg { fill: none; stroke: var(--line); stroke-width: 7; }
