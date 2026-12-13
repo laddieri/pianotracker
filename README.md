@@ -46,11 +46,11 @@ pick a single `.zip` holding the PDF and all the MP3s.
 ## Phone sync (Dad stars from his phone)
 
 Dad can give and take away stars from his phone, and the tablet picks them up within seconds,
-and he can see her practice habits there and change a few of the tablet's settings. Synced:
-stars, "I'm learning it" ticks, practice time (minutes per day, the goal that day, whether it was
-met, and minutes per song), and three settings: her current book, the daily practice goal, and
-the "lock the recordings until half the goal" switch. Book files, speeds, page turns, hand
-positions and every other setting stay on the tablet. Without a backend in the build, none of this shows and the app works as
+and he can see her practice habits there, change a few of the tablet's settings, and enter hand
+positions. Synced: stars, "I'm learning it" ticks, practice time (minutes per day, the goal that
+day, whether it was met, and minutes per song), three settings (her current book, the daily
+practice goal, and the "lock the recordings until half the goal" switch), and each song's hand
+position. Book files, speeds, page turns and every other setting stay on the tablet. Without a backend in the build, none of this shows and the app works as
 before.
 
 **Backend, once:** a free [Supabase](https://supabase.com) project. Run
@@ -70,7 +70,10 @@ app keeps working offline, and syncs again once it's resumed in the Supabase das
    **Setting up Dad's phone? Dad tools →**, choose a PIN for the phone, then **Use as Dad's
    phone** and type the code. From then on the phone opens straight to its two tabs, and shows
    no music:
-   - **⭐ Stars:** units and songs with ☆ Star / ★ Starred (taking a star away asks first), the
+   - **⭐ Stars:** units and songs with ☆ Star / ★ Starred (taking a star away asks first), a
+     ✋ button per song that opens the same hand-position editor as tablet Dad mode (dashed until
+     a position is set; on a phone the keyboard scrolls sideways so the keys stay big enough to
+     tap; the book pages aren't on the phone, so copy the diagram from the paper book), the
      book picker (it opens on her book; picking another only browses), **Her tablet** (her
      book, the daily goal, the recordings lock), and Phone sync.
    - **⏱ Practice:** today, the last 7 days and the goal streak (or the daily average when no
@@ -80,7 +83,7 @@ app keeps working offline, and syncs again once it's resumed in the Supabase das
    keep their own copy and stop syncing.
 
 **When it syncs:** when the app opens or comes back on screen, when it's back online, every
-minute while it's on screen, 1.5 s after a tick, star or setting change, and as it goes to the
+minute while it's on screen, 1.5 s after a tick, star, setting or hand-position change, and as it goes to the
 background (practice first, sent with `keepalive` so it finishes after the app is gone). Changes
 made offline are kept and sent later.
 
@@ -112,7 +115,11 @@ lose practice. The tablet sends days holding more than the server is known to ha
 each checked for type and range, and the newer change wins. Each device notes when it last
 changed each one (`settingsTimes`); a tablet's settings from before sync go up as changed at the
 epoch, so they seed the server but lose to any real change, and a phone never sends its untouched
-defaults. The family count is capped at 10 so the public key can't fill the database.
+defaults. Hand positions go through `sync_hands` (migration `20261213300000_hands_sync.sql`), one
+row per song, the same way: the newer change wins, a cleared position is kept (as null) so
+clearing syncs too, and each position is checked (five slots a hand, piano keys only, no key
+twice, at least one finger). `handsTimes` and `handsSnapshot` play the parts of `settingsTimes`
+and `settingsSnapshot`. The family count is capped at 10 so the public key can't fill the database.
 
 **Tests:** `src/lib/sync.test.ts` and `npm run e2e:sync` run the real migration in
 [PGlite](https://pglite.dev) (`scripts/pglite-backend.mjs`), called the way Supabase's REST API
@@ -148,9 +155,9 @@ calls it.
   the key (fingers step 1, 2, 3… by themselves; tap a numbered key to take it off). **C
   position**, **Middle C position** and **Same as** the last song with one are quick starts.
   The app doesn't read the diagram from the PDF: the drawings vary too much to read reliably.
-  She only sees the button on songs Dad has set. Positions are kept on the tablet
-  (`handPositions` setting, keyed by item ID; see `src/lib/hands.ts`) and are in the progress
-  backup, never in `books/*.json`.
+  She only sees the button on songs Dad has set. Dad can also set them from his phone (README
+  "Phone sync"). Positions are kept on the device (`handPositions` setting, keyed by item ID; see
+  `src/lib/hands.ts`), synced to a linked phone, and in the progress backup, never in `books/*.json`.
 - **Metronome:** a little pendulum metronome in the controls. Tap it to start or stop a steady
   tick; the pendulum swings in time, reaching the end of its swing on each tick. Drag up or down
   on it to slide the weight: up the rod is slower, down by the pivot faster, snapping to the

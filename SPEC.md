@@ -159,7 +159,7 @@ type ProgressRecord = {
 
 ## 10. Version 2 (later; don't build yet, don't block)
 
-> **As built (stars and ticks, practice time, then instant updates and a few settings):** see README "Phone sync". It differs from the plan below in two
+> **As built (stars and ticks, practice time, then instant updates and a few settings, then hand positions):** see README "Phone sync". It differs from the plan below in two
 > ways: devices link with a one-time code and a device token instead of Supabase Auth (no magic
 > link, no email), and the table keeps a change time per field (`learning_at`, `star_at`) so the
 > merge rule can work field by field.

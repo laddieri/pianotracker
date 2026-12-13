@@ -5,6 +5,7 @@
 import type { ProgressMap, ProgressRecord } from "../types";
 import { fieldTimes, ms } from "./progress";
 import { maxItems, type PracticeDay, type PracticeDays } from "./practice";
+import { isValidPosition, type HandPosition, type HandPositions } from "./hands";
 
 const URL_ = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/+$/, "") ?? "";
 const KEY = (import.meta.env.VITE_SUPABASE_KEY as string | undefined) ?? "";
@@ -339,3 +340,85 @@ export function isSettingsSnapshot(x: unknown): x is SettingsSnapshot {
 
 /** The family's Realtime channel name for pokes (from sync_settings). */
 export const pokeTopic = (channel: string) => `pianotracker-${channel}`;
+
+// ---------- hand positions (part 4) ----------
+
+/**
+ * Per song: this device's hand position (null: none, or cleared) and when it last changed (here,
+ * or on another device and taken from the server), in ms. -1: a position from before sync that
+ * nobody has changed since. Kept in IndexedDB (settings "handsTimes").
+ */
+export type LocalHands = Record<string, { v: HandPosition | null; t: number }>;
+/** When the server's copy of each song's position last changed, as this device last heard (ms). */
+export type HandsSnapshot = Record<string, number>;
+
+export interface HandRow {
+  item_id: string;
+  position: HandPosition | null;
+  changed_at: string;
+}
+
+const handKey = (p: HandPosition | null | undefined) => (p ? JSON.stringify([p.lh, p.rh]) : "");
+export const samePosition = (a: HandPosition | null | undefined, b: HandPosition | null | undefined) => handKey(a) === handKey(b);
+
+/**
+ * Note this device's current positions. `local` null: never noted before, so every position
+ * here is "from before sync" (-1); after that, a position that differs from the one noted
+ * (set, changed or cleared) was changed here just now. Null: nothing new.
+ */
+export function noteLocalHands(local: LocalHands | null, hands: HandPositions, now = Date.now()): LocalHands | null {
+  const first = local === null;
+  const base = local ?? {};
+  let out: LocalHands | null = first ? { ...base } : null;
+  for (const id of new Set([...Object.keys(base), ...Object.keys(hands)])) {
+    const v = hands[id] ?? null;
+    const cur = base[id];
+    if (cur ? samePosition(cur.v, v) : v === null) continue;
+    out ??= { ...base };
+    out[id] = { v, t: first ? -1 : now };
+  }
+  return out;
+}
+
+/**
+ * Positions to send: changed here since the server last said. A tablet also sends its positions
+ * from before sync (as changed at the epoch, so any real change beats them) for songs the server
+ * has none for; a phone has none from before sync.
+ */
+export function handsToPush(local: LocalHands, snap: HandsSnapshot, kind: DeviceKind): HandRow[] {
+  return Object.entries(local).flatMap(([id, l]) => {
+    const send = l.t < 0 ? kind === "tablet" && l.v !== null && snap[id] === undefined : l.t > (snap[id] ?? -Infinity);
+    return send ? [{ item_id: id, position: l.v, changed_at: new Date(Math.max(0, l.t)).toISOString() }] : [];
+  });
+}
+
+/** Take the server's positions that are newer than this device's: the new notes, and what to change here. */
+export function takeHands(local: LocalHands, rows: HandRow[]): { local: LocalHands; apply: Record<string, HandPosition | null> } {
+  const out = { ...local };
+  const apply: Record<string, HandPosition | null> = {};
+  for (const r of rows) {
+    const v = r.position ?? null;
+    if (typeof r.item_id !== "string" || (v !== null && !isValidPosition(v))) continue;
+    const t = ms(r.changed_at);
+    const cur = out[r.item_id];
+    if (cur && t <= cur.t) continue;
+    out[r.item_id] = { v, t };
+    if (!samePosition(cur?.v, v)) apply[r.item_id] = v;
+  }
+  return { local: out, apply };
+}
+
+export const handsSnapshotOf = (rows: HandRow[]): HandsSnapshot => Object.fromEntries(rows.map((r) => [r.item_id, ms(r.changed_at)]));
+
+export function isLocalHands(x: unknown): x is LocalHands {
+  return (
+    !!x &&
+    typeof x === "object" &&
+    !Array.isArray(x) &&
+    Object.values(x).every((e) => e && typeof e.t === "number" && (e.v === null || isValidPosition(e.v)))
+  );
+}
+
+export function isHandsSnapshot(x: unknown): x is HandsSnapshot {
+  return !!x && typeof x === "object" && !Array.isArray(x) && Object.values(x).every((v) => typeof v === "number");
+}

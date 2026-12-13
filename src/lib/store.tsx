@@ -49,6 +49,8 @@ interface AppState {
   setHandPosition(itemId: string, pos: HandPosition | null): Promise<void>;
   /** Restore hand positions from a backup; replace=false keeps this tablet's where both have one. */
   importHandPositions(hands: HandPositions, replace: boolean): Promise<void>;
+  /** Positions changed on another device (phone sync): set each, or with null clear it. */
+  applyHandPositions(changes: Record<string, HandPosition | null>): Promise<void>;
   /**
    * Replace all progress. With asNewChange (reset, "Replace everything"), every item is saved as
    * a fresh change, so a synced phone takes it on instead of bringing the old ticks back.
@@ -169,6 +171,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       async importHandPositions(hands, replace) {
         const clean = cleanHands(hands);
         await saveHands(replace ? clean : { ...clean, ...handsRef.current });
+      },
+      async applyHandPositions(changes) {
+        const next = { ...handsRef.current };
+        for (const [id, p] of Object.entries(changes)) {
+          if (p && !isEmptyPosition(p)) next[id] = { lh: [...p.lh], rh: [...p.rh] };
+          else delete next[id];
+        }
+        await saveHands(next);
       },
       setVolume(v) {
         const vol = Math.min(1, Math.max(0, v));

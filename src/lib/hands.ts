@@ -75,6 +75,15 @@ export function isValidPosition(v: unknown): v is HandPosition {
   return isValidFingers(p.lh) && isValidFingers(p.rh) && !isEmptyPosition(p as unknown as HandPosition);
 }
 
+/** The last song before `itemId` (in book order) with a position: the "Same as …" quick start. */
+export function earlierWithHands<T extends { id: string }>(items: T[], itemId: string, hands: HandPositions): T | undefined {
+  const at = items.findIndex((i) => i.id === itemId);
+  return items
+    .slice(0, Math.max(0, at))
+    .reverse()
+    .find((i) => !isEmptyPosition(hands[i.id]));
+}
+
 /** Keep only well-formed entries (for loading from storage or a backup). */
 export function cleanHands(v: unknown): HandPositions {
   if (!v || typeof v !== "object" || Array.isArray(v)) return {};

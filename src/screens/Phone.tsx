@@ -8,6 +8,8 @@ import { StatusIcon } from "../components/Icons";
 import { SyncCard, SyncLine } from "../components/SyncCard";
 import { replace, useRoute } from "../lib/router";
 import { PhonePractice } from "./PhonePractice";
+import { HandsButton } from "../components/Hands";
+import { earlierWithHands } from "../lib/hands";
 
 const STATUS_TEXT = { empty: "", learning: "Learning", starred: "" } as const;
 
@@ -46,11 +48,17 @@ export function PhoneHome() {
  * picker here only browses, so looking at another book's stars doesn't change hers.
  */
 function StarList() {
-  const { progress, settings, setStar } = useApp();
+  const { progress, settings, setStar, setHandPosition } = useApp();
   const sync = useSync();
   const [browsing, setBrowsing] = useState<string | null>(null);
   const herBook = currentBook(settings.currentBookId);
   const book = currentBook(browsing ?? settings.currentBookId);
+
+  const songs = book?.units.flatMap((u) => u.items) ?? [];
+  const copyFrom = (id: string) => {
+    const from = earlierWithHands(songs, id, settings.handPositions);
+    return from && { title: from.title, position: settings.handPositions[from.id] };
+  };
 
   const toggle = (id: string, title: string, starred: boolean) => {
     if (starred && !window.confirm(`Take the star away from “${title}”?`)) return;
@@ -72,7 +80,10 @@ function StarList() {
           ))}
         </select>
       </label>
-      <p className="muted phone-rule">Star a song when she plays it with the backing track at 100% without stopping.</p>
+      <p className="muted phone-rule">
+        Star a song when she plays it with the backing track at 100% without stopping. The ✋ button sets where her fingers
+        start: copy it from the little keyboard on the song's page.
+      </p>
 
       {book?.units.map((u) => (
         <section key={u.id} className={isUnitComplete(u, progress) ? "unit done" : "unit"}>
@@ -90,6 +101,16 @@ function StarList() {
                     <span className="item-title">{i.title}</span>
                     <span className="item-type">{STATUS_TEXT[st]}</span>
                   </span>
+                  {i.type === "piece" && (
+                    <HandsButton
+                      itemId={i.id}
+                      position={settings.handPositions[i.id]}
+                      editable
+                      songTitle={i.title}
+                      onChange={(p) => void setHandPosition(i.id, p)}
+                      copyFrom={copyFrom(i.id)}
+                    />
+                  )}
                   <button
                     className={st === "starred" ? "dad-star on" : "dad-star"}
                     onClick={() => toggle(i.id, i.title, st === "starred")}
