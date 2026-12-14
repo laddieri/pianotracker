@@ -141,7 +141,7 @@ function device(backend: Awaited<ReturnType<typeof startBackend>>) {
 }
 
 describe("settings", () => {
-  const vals = { currentBook: "primer-c", goalMinutes: 20, lockTracks: true };
+  const vals = { currentBook: "primer-c", goalMinutes: 20, lockTracks: true, tipEvery: 5, tipsOn: ["sit-tall", "thumbs-up"] };
   it("notes values from before sync as such, and later changes with their time", () => {
     const first = noteLocalSettings({}, vals, 1000)!;
     expect(first.goalMinutes).toEqual({ v: 20, t: -1 });
@@ -155,9 +155,29 @@ describe("settings", () => {
       ["currentBook", new Date(0).toISOString()],
       ["goalMinutes", new Date(0).toISOString()],
       ["lockTracks", new Date(0).toISOString()],
+      ["tipEvery", new Date(0).toISOString()],
+      ["tipsOn", new Date(0).toISOString()],
     ]);
-    expect(settingsToPush(local, { currentBook: 0, goalMinutes: 0, lockTracks: 0 }, "tablet")).toEqual([]);
+    expect(settingsToPush(local, { currentBook: 0, goalMinutes: 0, lockTracks: 0, tipEvery: 0, tipsOn: 0 }, "tablet")).toEqual([]);
     expect(settingsToPush(local, {}, "phone")).toEqual([]);
+  });
+
+  it("compares the tip list by value: the same tips are no change, a new one is", () => {
+    const first = noteLocalSettings({}, vals, 1000)!;
+    expect(noteLocalSettings(first, { ...vals, tipsOn: ["sit-tall", "thumbs-up"] }, 2000)).toBeNull();
+    const more = noteLocalSettings(first, { ...vals, tipsOn: ["sit-tall", "thumbs-up", "curved-fingers"] }, 3000)!;
+    expect(more.tipsOn).toEqual({ v: ["sit-tall", "thumbs-up", "curved-fingers"], t: 3000 });
+    const rows: SettingRow[] = [
+      { key: "tipsOn", value: ["sit-tall", "thumbs-up", "curved-fingers"], changed_at: new Date(4000).toISOString() }, // same list, newer
+      { key: "tipEvery", value: 3, changed_at: new Date(4000).toISOString() },
+    ];
+    expect(takeSettings(more, rows).apply).toEqual({ tipEvery: 3 });
+    const bad: SettingRow[] = [
+      { key: "tipsOn", value: ["sit-tall", "sit-tall"], changed_at: new Date(9000).toISOString() },
+      { key: "tipsOn", value: "sit-tall", changed_at: new Date(9000).toISOString() },
+      { key: "tipEvery", value: 2.5, changed_at: new Date(9000).toISOString() },
+    ];
+    expect(takeSettings(more, bad).apply).toEqual({});
   });
 
   it("sends a change until the server has it", () => {
@@ -332,8 +352,28 @@ describe("backend (the real migration, in PGlite)", async () => {
       { key: "currentBook", value: "../x", changed_at: at(3000) },
       { key: "pinHash", value: "x", changed_at: at(3000) },
     ]);
+    // The technique tips: how often, and which are on (an empty list is fine: all off).
+    await send(phone, [
+      { key: "tipEvery", value: 3, changed_at: at(4000) },
+      { key: "tipsOn", value: ["sit-tall", "thumbs-up", "relax-shoulders"], changed_at: at(4000) },
+    ]);
+    await send(phone, [
+      { key: "tipEvery", value: 90, changed_at: at(5000) },
+      { key: "tipsOn", value: ["sit-tall", "sit-tall"], changed_at: at(5000) },
+      { key: "tipsOn", value: ["Sit tall!"], changed_at: at(5000) },
+      { key: "tipsOn", value: "sit-tall", changed_at: at(5000) },
+    ]);
     const rows = (await send(tablet, [])).body.settings as SettingRow[];
-    expect(Object.fromEntries(rows.map((r) => [r.key, r.value]))).toEqual({ currentBook: "primer-c", goalMinutes: 25, lockTracks: false });
+    expect(Object.fromEntries(rows.map((r) => [r.key, r.value]))).toEqual({
+      currentBook: "primer-c",
+      goalMinutes: 25,
+      lockTracks: false,
+      tipEvery: 3,
+      tipsOn: ["sit-tall", "thumbs-up", "relax-shoulders"],
+    });
+    await send(tablet, [{ key: "tipsOn", value: [], changed_at: at(6000) }]);
+    const none = (await send(phone, [])).body.settings as SettingRow[];
+    expect(none.find((r) => r.key === "tipsOn")?.value).toEqual([]);
 
     const other = (await backend.rpc("create_family", { p_kind: "tablet" })).body.token;
     const theirs = await send(other, []);

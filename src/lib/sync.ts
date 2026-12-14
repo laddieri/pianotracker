@@ -252,9 +252,16 @@ export interface SettingValues {
   currentBook: string;
   goalMinutes: number;
   lockTracks: boolean;
+  /** Technique tips: minutes of practice between tips (0 = off). */
+  tipEvery: number;
+  /** Technique tips that are on (tip IDs). */
+  tipsOn: string[];
 }
 export type SettingKey = keyof SettingValues;
-export const SETTING_KEYS: SettingKey[] = ["currentBook", "goalMinutes", "lockTracks"];
+export const SETTING_KEYS: SettingKey[] = ["currentBook", "goalMinutes", "lockTracks", "tipEvery", "tipsOn"];
+
+/** Same value? (tipsOn is a list, the rest are plain values.) */
+export const sameSetting = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * This device's settings, each with when it was last changed (here, or on another device and
@@ -271,12 +278,25 @@ export interface SettingRow {
   changed_at: string;
 }
 
-const validSetting = (k: SettingKey, v: unknown) =>
-  k === "currentBook"
-    ? typeof v === "string" && /^[a-z0-9-]{1,60}$/.test(v)
-    : k === "goalMinutes"
-      ? Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 180
-      : typeof v === "boolean";
+const validSetting = (k: SettingKey, v: unknown) => {
+  switch (k) {
+    case "currentBook":
+      return typeof v === "string" && /^[a-z0-9-]{1,60}$/.test(v);
+    case "goalMinutes":
+      return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 180;
+    case "lockTracks":
+      return typeof v === "boolean";
+    case "tipEvery":
+      return Number.isInteger(v) && (v as number) >= 0 && (v as number) <= 60;
+    case "tipsOn":
+      return (
+        Array.isArray(v) &&
+        v.length <= 100 &&
+        v.every((x) => typeof x === "string" && /^[a-z0-9-]{1,40}$/.test(x)) &&
+        new Set(v).size === v.length
+      );
+  }
+};
 
 /**
  * Note this device's current values. A value that differs from the one noted was changed here
@@ -286,7 +306,7 @@ export function noteLocalSettings(local: LocalSettings, values: SettingValues, n
   let out: LocalSettings | null = null;
   for (const k of SETTING_KEYS) {
     const cur = local[k];
-    if (cur && cur.v === values[k]) continue;
+    if (cur && sameSetting(cur.v, values[k])) continue;
     out ??= { ...local };
     out[k] = { v: values[k], t: cur ? now : -1 };
   }
@@ -317,7 +337,7 @@ export function takeSettings(local: LocalSettings, rows: SettingRow[]): { local:
     const cur = out[r.key];
     if (cur && t <= cur.t) continue;
     out[r.key] = { v: r.value as SettingValues[SettingKey], t };
-    if (cur?.v !== r.value) (apply as Record<string, unknown>)[r.key] = r.value;
+    if (!cur || !sameSetting(cur.v, r.value)) (apply as Record<string, unknown>)[r.key] = r.value;
   }
   return { local: out, apply };
 }

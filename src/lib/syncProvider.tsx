@@ -177,6 +177,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     }
     if (apply.goalMinutes !== undefined) await practiceRef.current.setGoal(apply.goalMinutes);
     if (apply.lockTracks !== undefined) await practiceRef.current.setLockTracks(apply.lockTracks);
+    if (apply.tipEvery !== undefined) await appRef.current.setTipsEvery(apply.tipEvery);
+    if (apply.tipsOn !== undefined) await appRef.current.setTipsOn(apply.tipsOn);
   }, []);
 
   /** Note hand positions changed here (a song's Hands pop-up, a backup). True: something new. */
@@ -307,6 +309,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       currentBook: app.settings.currentBookId,
       goalMinutes: practice.goalMinutes,
       lockTracks: practice.lockTracks,
+      tipEvery: app.settings.tipsEveryMinutes,
+      tipsOn: app.settings.tipsOn,
     };
     const next = noteLocalSettings(localSettingsRef.current, values);
     if (!next) return;
@@ -316,7 +320,17 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     if (!d || !settingsToPush(next, settingsSnapRef.current, d.kind).length) return;
     const t = window.setTimeout(() => syncNow(), PUSH_DELAY_MS);
     return () => window.clearTimeout(t);
-  }, [loaded, app.ready, practice.loaded, app.settings.currentBookId, practice.goalMinutes, practice.lockTracks, syncNow]);
+  }, [
+    loaded,
+    app.ready,
+    practice.loaded,
+    app.settings.currentBookId,
+    practice.goalMinutes,
+    practice.lockTracks,
+    app.settings.tipsEveryMinutes,
+    app.settings.tipsOn,
+    syncNow,
+  ]);
 
   // A hand position set or cleared here: send it soon.
   useEffect(() => {

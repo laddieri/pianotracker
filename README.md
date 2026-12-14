@@ -48,9 +48,9 @@ pick a single `.zip` holding the PDF and all the MP3s.
 Dad can give and take away stars from his phone, and the tablet picks them up within seconds,
 and he can see her practice habits there, change a few of the tablet's settings, and enter hand
 positions. Synced: stars, "I'm learning it" ticks, practice time (minutes per day, the goal that
-day, whether it was met, and minutes per song), three settings (her current book, the daily
-practice goal, and the "lock the recordings until half the goal" switch), and each song's hand
-position. Book files, speeds, page turns and every other setting stay on the tablet. Without a backend in the build, none of this shows and the app works as
+day, whether it was met, and minutes per song), a few settings (her current book, the daily
+practice goal, the "lock the recordings until half the goal" switch, and the technique tips: how
+often and which are on), and each song's hand position. Book files, speeds, page turns and every other setting stay on the tablet. Without a backend in the build, none of this shows and the app works as
 before.
 
 **Backend, once:** a free [Supabase](https://supabase.com) project. Run
@@ -75,7 +75,7 @@ app keeps working offline, and syncs again once it's resumed in the Supabase das
      a position is set; on a phone the keyboard scrolls sideways so the keys stay big enough to
      tap; the book pages aren't on the phone, so copy the diagram from the paper book), the
      book picker (it opens on her book; picking another only browses), **Her tablet** (her
-     book, the daily goal, the recordings lock), and Phone sync.
+     book, the daily goal, the recordings lock, the technique tips), and Phone sync.
    - **⏱ Practice:** today, the last 7 days and the goal streak (or the daily average when no
      goal is set); a 4-week calendar shaded by minutes, with a ✓ on goal days; tap a day for its
      minutes per song; and minutes per song over 7 days or 4 weeks. Read-only.
@@ -111,7 +111,7 @@ Practice days go through `sync_practice` (migration `20261213100000_practice_syn
 only grows, so the longer time, a met goal and each song's longer time win, and nothing can
 lose practice. The tablet sends days holding more than the server is known to have
 (`practiceSnapshot`); every device gets the family's last 400 days back. Settings go through
-`sync_settings` (migration `20261213200000_settings_sync.sql`): only the three settings above,
+`sync_settings` (migrations `20261213200000_settings_sync.sql` and `20261213400000_tip_settings.sql`): only the settings above,
 each checked for type and range, and the newer change wins. Each device notes when it last
 changed each one (`settingsTimes`); a tablet's settings from before sync go up as changed at the
 epoch, so they seed the server but lose to any real change, and a phone never sends its untouched
@@ -191,9 +191,19 @@ calls it.
   missing gets **one listen a day**: the first Play uses it; pause and resume are fine, but Start
   again and the scrubber are off, and it ends when the track finishes or she leaves the song. The
   songs she's used it on are saved with the day (`listened` on the practice record).
+- **Technique tips:** a 🔔 bell on each song page. After every 5 minutes of practice (the time
+  the practice ring counts, with or without a goal) a tip waits behind it: the bell glows, wiggles
+  and shows how many are waiting (at most 3; extra ones are skipped, not saved up). Tapping it
+  shows them one at a time ("Sit up tall, with a straight back.", "Keep your thumbs up on the
+  keys.", "Curve your fingers…" and so on); with none waiting it shows the last one again. Nothing
+  pops up over the music by itself. Only the tips Dad has ticked come up, in turn, carrying on from
+  day to day; three are on to start (sit up tall, thumbs up, curved fingers), so he can add more as
+  she's ready. Dad tools → Daily practice goal, or **Her tablet** on his phone, sets how often (3, 5
+  or 10 minutes, or off) and which tips are on. The list is in `src/lib/tips.ts`; each tip's `id`
+  is permanent (Dad's choices are saved by it).
 - **Dad mode:** long-press the book title (Home) or the item title (item screen) and enter the
   4-digit PIN (set on first use). Star/unstar items, and in **Dad tools**: choose the current book, load a book, calibrate
-  pages, set warm-up songs, set the daily practice goal, export/import progress, remove a book's files, reset progress. Dad
+  pages, set warm-up songs, set the daily practice goal and technique tips, export/import progress, remove a book's files, reset progress. Dad
   mode ends after 5 minutes without a tap, or when the app goes to the background.
 
 ## Adding a book

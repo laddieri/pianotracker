@@ -10,6 +10,7 @@ import { buildExport, downloadExport, parseExport } from "../../lib/backup";
 import { mergeProgress } from "../../lib/progress";
 import { usePractice } from "../../lib/practiceTimer";
 import { addDays } from "../../lib/practice";
+import { TipChooser } from "../../components/TipChooser";
 import type { ParsedExport } from "../../lib/backup";
 import { SyncCard } from "../../components/SyncCard";
 
@@ -215,6 +216,7 @@ export function DadMenu() {
             {" · "}Goal met on <b>{practice.metDays}</b> {practice.metDays === 1 ? "day" : "days"}
             {practice.streak > 0 && <> · 🔥 {practice.streak} in a row</>}
           </p>
+          <TipChooser />
           <ol className="practice-history" aria-label="Last 14 days">
             {Array.from({ length: 14 }, (_, i) => addDays(practice.today, i - 13)).map((key) => {
               const d = practice.days[key];

@@ -9,6 +9,7 @@ import { SyncCard, SyncLine } from "../components/SyncCard";
 import { replace, useRoute } from "../lib/router";
 import { PhonePractice } from "./PhonePractice";
 import { HandsButton } from "../components/Hands";
+import { TipChooser } from "../components/TipChooser";
 import { earlierWithHands } from "../lib/hands";
 
 const STATUS_TEXT = { empty: "", learning: "Learning", starred: "" } as const;
@@ -172,6 +173,7 @@ function TabletSettings() {
           Lock the recordings until she has practiced half the goal{goal > 0 && ` (${goal / 2} min)`}
         </span>
       </label>
+      <TipChooser />
       <p className="muted">Changes reach the tablet within a few seconds when it's on.</p>
     </section>
   );
